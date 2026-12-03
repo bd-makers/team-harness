@@ -312,7 +312,9 @@ test('뷰 다이어그램 문서는 단독 SVG·자립성 검사·PR 본문 링�
   assert.doesNotMatch(diagram, /record --view \w+ "Confluence/, '뷰에는 script 예외가 없다');
   assert.match(ship, /\*\*PR 본문에 SVG 링크\*\*/, 'ship 6단계: PR 본문에 SVG 링크');
   assert.match(ship, /`· PR 본문에 링크: <path>\.svg`/, 'ship 6단계: pr-check 안내 문구');
-  assert.match(ship, /\*\*PR head 브랜치의 파일 URL\(blob\)\*\*/, 'ship 6단계: 링크 형태');
+  assert.match(ship, /\*\*그 파일을 담은 커밋 SHA로 고정한 raw URL\*\*/, 'ship 6단계: 링크 형태');
+  assert.match(ship, /raw\.githubusercontent\.com\/<owner>\/<repo>\/<sha>\/<path>/, 'ship 6단계: GitHub raw 형식');
+  assert.match(ship, /\/-\/raw\/<sha>\/<path>/, 'ship 6단계: GitLab raw 형식');
   assert.match(skill, /never cut the `<svg>` out of an HTML output/, 'SKILL: 추출 금지');
 });
 

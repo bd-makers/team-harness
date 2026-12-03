@@ -6,8 +6,14 @@ export async function runSync(ctx) {
   console.log(`harness-team sync → ${ctx.targetDir}`);
   await ensureUsername(ctx.targetDir, ctx.flags);
   const results = await mirrorCursorRules(ctx);
-  await installPostCommitHook(ctx.targetDir);
-  await installPrePushHook(ctx.targetDir);
+  // A hook manager (lefthook, husky) that already runs pr-check owns these files: inserting the harness
+  // block there runs pr-check twice and its "skip when the CLI is missing" overrides the manager's policy.
+  if (ctx.flags['no-hooks']) {
+    console.log('  hooks: skipped (--no-hooks) — post-commit·pre-push untouched');
+  } else {
+    await installPostCommitHook(ctx.targetDir);
+    await installPrePushHook(ctx.targetDir);
+  }
   const mirrored = results.filter(r => r.action === 'mirror');
   const pruned = results.filter(r => r.action === 'prune');
   console.log(`✓ Mirrored ${mirrored.length} cursor rule(s)`);

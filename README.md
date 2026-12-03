@@ -569,6 +569,8 @@ harness-team pr-check --base origin/main --json
   ```
   doctor는 git이 읽는 pre-push 훅에 이 검사가 있는지 봅니다. 없으면 `harness-team sync`를 처방하고, `core.hooksPath`(husky 등)라면
   관리자 설정을 판정하지 않고 위 블록을 넣으라고만 안내합니다.
+  관리자 설정에 검사를 넣었다면 cursor 미러는 `harness-team sync --no-hooks`로 갱신하세요. 플래그 없는 sync는 관리자가 만든 훅 파일
+  맨 위에도 블록을 넣어(lefthook은 `core.hooksPath` 없이 `.git/hooks`에 씁니다) 검사가 두 번 돌고, 블록의 "CLI 없으면 건너뜀"이 관리자 설정의 정책보다 먼저 적용됩니다.
 - **ship**: 준비 완료 보고 전에 같은 검사를 돌리고, 실패면 준비 완료를 선언하지 않습니다.
 - **CI (선택)**: 같은 명령을 부릅니다. base 계산에 이력이 필요하므로 전체 fetch로 체크아웃합니다(GitHub Actions라면
   `actions/checkout`의 `fetch-depth: 0`). 하네스는 CI 설정 파일을 만들지 않습니다.

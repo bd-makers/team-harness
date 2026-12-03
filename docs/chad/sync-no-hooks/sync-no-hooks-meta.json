@@ -1,0 +1,12 @@
+{
+  "user": "chad",
+  "task": "sync-no-hooks",
+  "created": "2026-12-03",
+  "firstActivatedAt": "2026-12-03T09:41:19.081Z",
+  "baseSha": "fb9212e5a48e3c44ca144a49e6dcffd66dae9384",
+  "status": "open",
+  "closedAt": null,
+  "forcedAt": null,
+  "forcedIssues": null,
+  "reviews": []
+}

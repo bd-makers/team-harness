@@ -52,7 +52,7 @@ export const COMMANDS = [
   // so it never runs from a bare `migrate` (or from `--yes` alone).
   { name: 'migrate', args: '[dir] [--adopt-reviews]', summary: 'Migrate to latest: task structure (→0.6, →0.7 artifact.md split); --adopt-reviews moves legacy tasks to CLI-owned review evidence',
     flags: ['adopt-reviews'] },
-  { name: 'sync', args: '[dir]', summary: 'Mirror .claude/rules → .cursor/rules and reinstall the post-commit and pre-push hooks', flags: [] },
+  { name: 'sync', args: '[dir]', summary: 'Mirror .claude/rules → .cursor/rules and reinstall the post-commit and pre-push hooks (--no-hooks: mirror only)', flags: ['no-hooks'] },
   { name: 'doctor', args: '[dir]', summary: 'Diagnose harness integrity', flags: [] },
   // Read-only. Owns the dependency lookup that the three test commands' 0단계 used to
   // describe in prose three times over; the judgment steps (convention sampling, the
