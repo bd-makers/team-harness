@@ -10,7 +10,7 @@
 - [x] README·CHANGELOG `[Unreleased]`
 - [x] `commands/harness-ship.md` 6번 SHA raw URL 안내(A2)
 - [x] `npm test`·doctor·docs:check
-- [ ] 리뷰 기록
+- [x] 리뷰 기록
 - [ ] ship 완료
 
 ## Ontology 변경 로그

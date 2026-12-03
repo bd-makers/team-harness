@@ -95,7 +95,7 @@ Raw slash-command 인수:
    바꿔 건다 — GitHub `https://raw.githubusercontent.com/<owner>/<repo>/<sha>/<path>`, GitLab `https://<host>/<namespace>/<project>/-/raw/<sha>/<path>`.
    브랜치 이름 URL은 머지 뒤 브랜치가 지워지면 깨지고, blob 주소는 이미지가 아니라 HTML 페이지다. PR 본문의 저장소 상대 경로는
    저장소 안 Markdown처럼 풀린다는 보장이 없다. 두 raw 주소가 공개 저장소에서 `image/svg+xml`을 내는 것은 확인했지만(2026-12-03 `curl -sI`),
-   PR 본문 안의 실제 렌더와 비공개 저장소(raw 주소에 인증이 필요하다)는 이 하네스에서 확인하지 않았다 — 이미지가 뜨지 않으면 같은 URL을 링크로 건다.
+   PR 본문 안의 실제 렌더와 비공개 저장소(raw 주소에 인증이 필요하다)는 이 하네스에서 확인하지 않았다 — 이미지가 뜨지 않으면 같은 SHA의 blob 주소(`…/blob/<sha>/<path>`)를 링크로 건다(리뷰어가 로그인 세션으로 연다).
    MR diff는 SVG를 텍스트로 보일 수 있으므로 diff 뷰에 기대지 않는다. 레거시 HTML은 forge가 소스로 보이므로 링크하지 않는다.
 
 7. **정합 검증 — 적대적 검증 (옵트인, D6)** — ship은 PR 직전 마지막 게이트인데 문서↔diff
