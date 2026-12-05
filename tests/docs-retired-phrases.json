@@ -63,5 +63,13 @@
       "기본값(<code>tests: required</code>"
     ],
     "replacement": "tests 기본값은 optional(skip은 같은 뜻). required를 선언하면 소스 변경 시 테스트 파일 변경을 요구한다"
+  },
+  {
+    "id": "ship-pr-svg-blob-url",
+    "removed": "ship 6번이 PR 본문 뷰 SVG를 브랜치 blob URL이 아니라 커밋 SHA raw URL로 걸게 바꿨다",
+    "phrases": [
+      "PR head 브랜치의 파일 URL(blob)"
+    ],
+    "replacement": "그 파일을 담은 커밋 SHA로 고정한 raw URL(GitHub raw.githubusercontent.com/<owner>/<repo>/<sha>/<path>, GitLab /-/raw/<sha>/<path>)"
   }
 ]

@@ -1,0 +1,37 @@
+{
+  "user": "chad",
+  "task": "sync-no-hooks",
+  "created": "2026-12-03",
+  "firstActivatedAt": "2026-12-03T09:41:19.081Z",
+  "baseSha": "fb9212e5a48e3c44ca144a49e6dcffd66dae9384",
+  "status": "open",
+  "closedAt": null,
+  "forcedAt": null,
+  "forcedIssues": null,
+  "reviews": [
+    {
+      "kind": "claude",
+      "engine": "claude",
+      "model": null,
+      "scope": "diff",
+      "base": "main",
+      "mergeBase": "fb9212e5a48e3c44ca144a49e6dcffd66dae9384",
+      "tip": "c1c1e9c00ffe373dcd05898df6444ac0da61b066",
+      "at": "2026-12-03T10:10:24.674Z",
+      "exitCode": 0,
+      "outputBytes": 3277
+    },
+    {
+      "kind": "claude-shipcheck",
+      "engine": "claude",
+      "model": null,
+      "scope": "diff",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "fb9212e5a48e3c44ca144a49e6dcffd66dae9384",
+      "tip": "012ab8334c5367abf46221884390397e89a00d36",
+      "at": "2026-12-05T00:08:13.051Z",
+      "exitCode": 0,
+      "outputBytes": 5224
+    }
+  ]
+}
