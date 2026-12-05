@@ -11,7 +11,7 @@
 - [x] `commands/harness-ship.md` 6번 SHA raw URL 안내(A2)
 - [x] `npm test`·doctor·docs:check
 - [x] 리뷰 기록
-- [ ] ship 완료
+- [x] ship 완료
 
 ## Ontology 변경 로그
 - 훅 관리자 소유 훅 정의 추가
