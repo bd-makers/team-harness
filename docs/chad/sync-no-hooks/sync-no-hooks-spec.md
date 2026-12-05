@@ -15,7 +15,7 @@ blob 페이지는 HTML이다. 커밋 SHA로 고정한 raw URL로 바꾼다.
 **제약**: 기본 동작(플래그 없음)은 바뀌지 않는다. 버전 bump는 하지 않는다(harness-release 몫).
 
 ## 범위 (In / Out)
-- **In**: `src/commands/sync.mjs`, `src/cli-args.mjs`(sync 플래그·summary), README sync·pre-push 절, `commands/harness-ship.md` 6번, CHANGELOG `[Unreleased]`, 테스트.
+- **In**: `src/commands/sync.mjs`, `src/cli-args.mjs`(sync 플래그·summary), README sync·pre-push 절, `commands/harness-sync.md`(리뷰 P2), `commands/harness-ship.md` 6번, CHANGELOG `[Unreleased]`, 테스트(`tests/sync-no-hooks.test.mjs`, 문구 계약 `tests/agent-files.test.mjs`·`tests/docs-retired-phrases.json`), 생성물 `docs/harness-overview.html`.
 - **Out**: 훅 관리자 자동 감지(lefthook은 `core.hooksPath`를 쓰지 않아 기존 판정으로 안 잡히고, 파일 서명 감지는 깨지기 쉽다 — 명시 플래그가 더 단순).
   A3(HTML 검사기 CLI)은 다운스트림 CSP로 해결해 철회, A4·A5는 별도 이슈.
 
