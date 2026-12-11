@@ -657,9 +657,14 @@ test('parseReviewMarkers: 코드 fence 안(``` · ~~~ · 더 긴 fence)에 인�
     ordered: ['1. ~~~', `   ${m('quoted')}`, '   ~~~', m('real')],
     quote: ['> ```', `> ${m('quoted')}`, '> ```', m('real')],
     inline: ['```npm test``` 로 확인', m('real')],
+    // shipcheck S1: 목록 안 인용 fence, 인용 안 목록 fence.
+    listQuote: ['- > ```', `  > ${m('quoted')}`, '  > ```', m('real')],
+    quoteList: ['> - ```', `>   ${m('quoted')}`, '>   ```', m('real')],
   };
   for (const [name, lines] of Object.entries(edges)) {
     assert.deepEqual(parseReviewMarkers(lines.join('\n')).map(x => x.kind), ['real'], name);
+    // shipcheck S1: CRLF 작업 트리에서도 같은 판정.
+    assert.deepEqual(parseReviewMarkers(lines.join('\r\n')).map(x => x.kind), ['real'], `${name} (CRLF)`);
   }
 });
 

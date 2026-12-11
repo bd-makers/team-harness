@@ -5,14 +5,17 @@
 // - 목록 항목(`- `·`1. `)·인용(`> `) 접두 뒤의 fence 도 fence 다. 그 안 줄은 들여쓰기·`>` 가 붙어 닫힌다.
 // - 백틱 fence 의 info string 에는 백틱이 없다 — "```npm test```" 한 줄은 인라인 코드이지 fence 가 아니다.
 // - 닫는 줄은 같은 문자, 연 길이 이상, 뒤에 공백만(접두 들여쓰기·`>` 는 허용).
-const OPEN_RE = /^[ \t]*(?:>[ \t]*)*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(`{3,}|~{3,})(.*)$/;
+// - 목록·인용 접두는 섞여 겹칠 수 있다(`- > ```` — shipcheck S1). 줄 끝 CR 은 떼고 본다 — CRLF 작업 트리(Windows autocrlf)에서
+//   `.`·`$` 가 `\r` 에 걸려 fence 를 놓쳤다(shipcheck S1).
+const OPEN_RE = /^(?:[ \t]*(?:>[ \t]*|(?:[-*+]|\d{1,9}[.)])[ \t]+))*[ \t]*(`{3,}|~{3,})(.*)$/;
 const CLOSE_RE = /^[ \t]*(?:>[ \t]*)*(`{3,}|~{3,})[ \t]*$/;
 
 // 줄마다 fence(여닫는 줄 포함) 안인가.
 export function fencedLines(lines) {
   const mask = [];
   let fence = null;
-  for (const line of lines) {
+  for (const raw of lines) {
+    const line = raw.replace(/\r$/, '');
     if (fence) {
       const close = line.match(CLOSE_RE);
       if (close && close[1][0] === fence[0] && close[1].length >= fence.length) fence = null;
