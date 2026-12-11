@@ -21,7 +21,6 @@ import { readTaskMeta, writeTaskMeta } from './summary.mjs';
 import { RUBRICS, findFramingTemplate } from './review-prompts.mjs';
 import { resolveDefaultRef } from './remote-task.mjs';
 import { taskFileRel, taskFilePath } from '../task-paths.mjs';
-import { fencedLines } from '../md-fence.mjs';
 import { buildEnvelope, buildErrorPacket, emitObservation, renderErrorPacket } from '../observation.mjs';
 import { ENGINES, REVIEWERS_REL, modelIssue, loadReviewersConfig, findProfile } from '../reviewers-config.mjs';
 
@@ -152,10 +151,16 @@ export function insertReviewBlock(artifact, block) {
 // 앞(= `## 결과` 절의 끝)에 한 줄을 넣을 때 같은 fence 추적을 쓴다 — 두 벌이면 fence 규칙이 갈린다.
 export function insertBeforeHeading(artifact, block, pattern) {
   const lines = artifact.split('\n');
-  const inFence = fencedLines(lines);
+  let fence = null;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (inFence[i]) continue;
+    const open = line.match(/^\s{0,3}(`{3,}|~{3,})/);
+    if (fence) {
+      // 닫는 fence 는 같은 문자로, 연 길이 이상이어야 한다 (CommonMark).
+      if (open && open[1][0] === fence[0] && open[1].length >= fence.length && !line.slice(open[0].length).trim()) fence = null;
+      continue;
+    }
+    if (open) { fence = open[1]; continue; }
     if (pattern.test(line)) {
       const head = lines.slice(0, i).join('\n').replace(/\s+$/, '');
       const tail = lines.slice(i).join('\n');

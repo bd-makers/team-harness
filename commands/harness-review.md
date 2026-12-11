@@ -133,7 +133,8 @@ Raw slash-command 인수:
    결정된 값(`worktree`|`diff`)이고, 리뷰 대상이 다른 프레이밍은 자기 대상 값(예: 페르소나
    외부 엔진 모드의 `task-docs`)이 유효한 scope 값이다(가드는 scope 값도 목록 대조하지
    않는다). `tip`은 리뷰 시점의 `git rev-parse HEAD`(커밋이 없으면 `none`), `at`은 리뷰
-   완료 시각이다. 마커 없는 기록은 가드에 보이지 않는다.
+   완료 시각이다. 마커 없는 기록은 가드에 보이지 않는다 — 마커는 줄 맨 앞에
+   단독으로 있고 코드 fence 밖이어야 센다(리뷰 출력에 인용된 마커는 기록이 아니다).
 
    이 절차를 재사용하는 다른 검증 프레이밍(D6 적대적 검증)은 `kind=<engine>-<프레이밍>`
    접미사로 구분한다 — `<engine>-adversarial`(harness-adversarial-review),

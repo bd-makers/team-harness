@@ -639,8 +639,8 @@ test('parseReviewMarkers: 유효 마커 파싱, 깨진 마커는 무시', () => 
   assert.equal(markers[1].scope, null);
 });
 
-// 리뷰 블록 안 엔진 출력이 인용한 마커는 기록이 아니다 — fence 밖만 센다 (codex 2차 P2, ship-review-nudge).
-test('parseReviewMarkers: 코드 fence 안(``` · ~~~ · 더 긴 fence)에 인용된 마커는 무시한다', () => {
+// 리뷰 블록 안 엔진 출력이 인용한 마커는 기록이 아니다 — 열 0 단독 줄이고 열 0 fence 밖인 것만 센다 (ship-review-nudge).
+test('parseReviewMarkers: fence·목록·인용·산문에 인용된 마커는 무시하고 뒤의 실제 마커는 센다', () => {
   const m = kind => `<!-- harness:review kind=${kind} scope=diff tip=abc at=2026-12-11T00:00:00Z -->`;
   const artifact = [
     '```text', `S4 pass — ${m('quoted-backtick')}`, '```',
@@ -650,28 +650,30 @@ test('parseReviewMarkers: 코드 fence 안(``` · ~~~ · 더 긴 fence)에 인�
   ].join('\n');
   assert.deepEqual(parseReviewMarkers(artifact).map(x => x.kind), ['real']);
 
-  // codex 3차 P2: 목록·인용 접두 뒤 fence 는 fence 다(안의 인용은 빼고, 들여쓴 닫는 줄 뒤 실제 마커는 센다).
-  // "```npm test```" 한 줄은 인라인 코드라 뒤의 실제 마커를 숨기지 않는다.
   const edges = {
     list: ['- ```text', `  S4 ${m('quoted')}`, '  ```', m('real')],
     ordered: ['1. ~~~', `   ${m('quoted')}`, '   ~~~', m('real')],
     quote: ['> ```', `> ${m('quoted')}`, '> ```', m('real')],
     inline: ['```npm test``` 로 확인', m('real')],
-    // shipcheck S1: 목록 안 인용 fence, 인용 안 목록 fence.
     listQuote: ['- > ```', `  > ${m('quoted')}`, '  > ```', m('real')],
     quoteList: ['> - ```', `>   ${m('quoted')}`, '>   ```', m('real')],
-    // shipcheck S1 재검증: 본문 안 4칸 들여쓴 ``` 는 닫는 줄이 아니다(최상위 fence 는 3칸까지만 닫는다).
+    // 최상위 fence 는 3칸까지 들여쓴 줄만 닫는다.
     indentedBody: ['```text', '    ```', m('quoted'), '```', m('real')],
     tabBody: ['```text', '\t```', m('quoted'), '```', m('real')],
     closeIndent3: ['```text', m('quoted'), '   ```', m('real')],
-    // 컨테이너가 끝나면 그 안 fence 도 닫힌다 — 닫는 줄을 잊은 인용·목록 fence 뒤 실제 마커를 숨기지 않는다.
+    // 닫는 줄을 잊은 인용·목록 fence 뒤 실제 마커를 숨기지 않는다.
     quoteEnds: ['> ```', `> ${m('quoted')}`, m('real')],
     listEnds: ['- ```', `  ${m('quoted')}`, m('real')],
     listBodyDeeper: ['- ```', '      ```', `  ${m('quoted')}`, '  ```', m('real')],
+    // 본문의 `> ``` ` 는 닫는 줄이 아니다 (claude shipcheck S1 — 회귀였다).
+    quoteLineInBody: ['```text', '> ```', m('quoted'), '```', m('real')],
+    nestedQuote: ['> ```', '> > ```', `> ${m('quoted')}`, '> ```', m('real')],
+    // fence 밖이어도 열 0 단독 줄이 아니면 인용이다.
+    prose: [`근거: ${m('quoted')}`, `| S4 | \`${m('quoted')}\` |`, `${m('quoted')} 참고`, m('real')],
   };
   for (const [name, lines] of Object.entries(edges)) {
     assert.deepEqual(parseReviewMarkers(lines.join('\n')).map(x => x.kind), ['real'], name);
-    // shipcheck S1: CRLF 작업 트리에서도 같은 판정.
+    // CRLF 작업 트리에서도 같은 판정.
     assert.deepEqual(parseReviewMarkers(lines.join('\r\n')).map(x => x.kind), ['real'], `${name} (CRLF)`);
   }
 });
