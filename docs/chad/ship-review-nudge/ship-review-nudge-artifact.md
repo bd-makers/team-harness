@@ -100,10 +100,26 @@ $ npm run docs:check
 harness overview 생성 상태가 최신입니다.
 ```
 
+### 최종 검증 (마커 판정 단순화 후)
+위 "done 가드 확장"의 `src/md-fence.mjs` 설명은 당시 기록이다 — 최종 구현은 아래 shipcheck 3차 조치를 본다.
+`npm test > /tmp/full10.log 2>&1` → exit 0, `grep -E "^ℹ (tests|pass|fail|skipped)" /tmp/full10.log` 원문:
+```
+ℹ tests 1491
+ℹ pass 1490
+ℹ fail 0
+ℹ skipped 1
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+ℹ skipped 0
+$ npm run docs:check
+harness overview 생성 상태가 최신입니다.
+```
+
 ### 남은 리스크
 - 리뷰 "품질"·신선도(tip이 HEAD인지)는 보지 않는다 — 실행 사실만 본다(done 가드와 같은 한계).
 - 손으로 쓴 artifact 마커도 기록으로 센다 — 안내 목적이라 `review: required`와 같은 관대한 기준을 택했다.
-- fence 판정은 CommonMark 부분 구현이다(목록·인용 접두, 백틱 info 규칙까지). 닫히지 않은 fence(손으로 깨뜨린 artifact)는 그 뒤 마커를 모두 숨긴다 — CLI는 `fenceFor`로 항상 닫으므로 손 편집에서만 생긴다.
+- 열 0 단독 줄이 아닌 손 마커(목록·들여쓰기·산문 안)는 이제 증거가 아니다 — 이 저장소에는 없지만 다른 설치본에 있으면 done 가드가 막을 수 있다. 닫히지 않은 열 0 fence는 뒤 마커를 숨기고, 들여 연 fence 안의 열 0 마커는 센다.
 - 공용 파서 `parseIsoInstant` 수정은 done 가드 판정에도 닿는다 — 문자열이 아닌 시각(손으로 깨뜨린 meta)을 이제 없는 기록으로 본다.
 - `CHANGELOG.md`는 릴리스 때 갱신한다(이 task에서 건드리지 않음).
 
@@ -257,6 +273,50 @@ harness overview 생성 상태가 최신입니다.
 - 변이 확인: 들여쓰기 제한·인용 종료·목록 종료 규칙을 각각 빼면 `indentedBody`·`quoteEnds`·`listEnds` 단언이 실패(exit 1), 복원 후 통과.
 - 소급 재측정: 원시 마커 273 중 269 인정. 빠지는 4개는 이전과 같은 4개 artifact이고 잃는 kind 없음.
 - S2 na — 사람 승인은 세션 응답이라 저장소만으로 독립 확인할 수 없다(그대로 둔다). S3·S4·S5 pass.
+
+### 2026-12-11T10:29:45.733Z — claude-shipcheck (harness-team review)
+
+- engine: claude · model: default · scope: diff · base: refs/remotes/origin/main · mergeBase: 0df686c24d64da5309006a9993b49346de013b76 · tip: 065209bda3ea834022e5d9314e0d0d13ff80786d · exit 0 · 3474 B
+
+`````text
+`refs/remotes/origin/main`(0df686c2)...HEAD(065209bd)의 17개 파일을 읽기 전용으로 검토했습니다. 파서 테스트 4건과 ship 테스트 7건, `docs:check`, `pr-check`(exit 0), `git diff --check`가 통과했습니다. 전체 `npm test`는 재실행하지 않고 `/tmp/full9.log`와 대조했습니다.
+
+| ID | 항목 | 심각도 | 판정 | 근거 |
+|---|---|---|---|---|
+| S1 | spec 요구사항 ↔ 구현 | BLOCKER | **fail** | 직전 S1 입력은 고쳐졌으나(`["real"]`), spec:52 "artifact 마커는 fence 밖의 것만 센다"를 어기는 입력이 남아 있습니다(아래 상세). |
+| S2 | plan `- [x]` ↔ 변경·커밋 | MAJOR | **na** | 1·2는 `52e9704a`, 3a는 `a60edc3d`·`caafd517`·`adcb3718`·`bac00b88`, 3은 artifact:88-101에서 확인했습니다. plan:7의 사람 승인은 "AskUserQuestion 응답 "승인"" 진술뿐이라 대응 변경·커밋이 없습니다. |
+| S3 | 스코프 밖 변경 없음 | MAJOR | **pass** | 제품·테스트·문서 변경이 모두 spec:14-15의 In 목록에 있고, 나머지는 이 task의 문서와 메타데이터입니다. |
+| S4 | 리뷰 기록·마커 | MAJOR | **pass** | `meta.reviews` 5건(codex 3, codex-shipcheck 2)이 artifact의 fence 밖 마커와 kind·scope·tip·at까지 일치합니다. |
+| S5 | 검증 결과가 실제 출력 인용 | BLOCKER | **pass** | artifact:90-97의 8줄(`ℹ tests 1491`, `ℹ pass 1490`, `ℹ fail 0` 등)이 `/tmp/full9.log`와 일치합니다. 참고로 artifact:20-29·44-46의 중간 기록은 아직 재편집 요약입니다. |
+
+**직전 S1 조치 확인**
+- 최상위 fence의 4칸·탭 들여쓴 닫는 줄은 LF·CRLF 모두 `["real"]`입니다.
+- artifact:257의 변이 주장 3건도 인메모리로 재현했습니다.
+
+**S1에 남은 결함** (모두 머리 주석의 '범위 밖' 목록에 없음)
+1. **인용 아닌 fence 본문의 `> ```` 줄을 닫는 줄로 봅니다** (`src/md-fence.mjs:31`).
+   - 여는 fence가 인용 안인지와 무관하게 `>`를 모두 떼기 때문입니다.
+   - 본문에 `> ```` 다음 인용 마커가 오면 `["quoted"]`를 반환해 인용 마커를 세고 실제 마커를 숨깁니다. `> ```` 한 줄만 있어도 실제 마커가 사라져(`[]`) `review: required`가 잘못 막힙니다.
+   - **main 대비 회귀입니다.** 같은 입력에서 `insertBeforeHeading`이 main은 `## Learnings` 앞에, HEAD는 파일 끝에 블록을 넣습니다.
+   - 인용 fence 안의 `> > ```` 줄도 같은 원인으로 `["quoted","real"]`을 반환합니다.
+2. **1–3칸 들여 연 fence에서는 직전 S1이 재현됩니다** (`src/md-fence.mjs:37`).
+   - 한도가 컨테이너가 아니라 여는 열 + 3이라, 1칸에 열고 4칸에 닫으면 `["quoted"]`입니다. 2칸/5칸, 3칸/6칸도 같습니다.
+
+실제 노출은 낮습니다. CLI가 쓰는 블록은 `fenceFor`가 본문보다 긴 fence를 써서 영향이 없고, 손으로 쓴 fence만 해당합니다. 저장소 재측정은 273 중 269로 artifact 기록과 같습니다.
+
+**최종 판정 — PR 준비 보류. fail: S1(BLOCKER) 1건.** 두 결함을 고치거나, 의도한 한계로 '범위 밖' 목록과 artifact 남은 리스크에 기록하면 S1이 해소됩니다. 다만 1번은 회귀이므로 고치기를 권합니다. 인용 안에서 연 fence일 때만 `>`를 떼는 한 줄 변경으로, 인메모리에서 `> > ```` 변형을 뺀 1번 입력이 해소됐고 함께 돌린 기존 edge 10개도 통과했습니다.
+`````
+
+<!-- harness:review kind=claude-shipcheck scope=diff tip=065209bda3ea834022e5d9314e0d0d13ff80786d at=2026-12-11T10:29:45.733Z -->
+
+판별·조치 (2026-12-11, shipcheck 3차 — claude 엔진, codex는 서버 연결 실패로 두 번 exit 1이라 기록 없음):
+- **S1 BLOCKER — 두 결함 모두 재현, 진짜 결함.** 본문의 인용 백틱 줄을 닫는 줄로 본 것은 main 대비 회귀였다.
+- 조치(사용자 결정 "A 방식으로 단순화"): CommonMark 중첩을 흉내 내던 `src/md-fence.mjs`를 지우고 `review.mjs`를 main 원본으로
+  되돌렸다(회귀 해소). `parseReviewMarkers`는 CLI가 쓰는 형태 — 열 0 단독 줄, 열 0에서 연 fence 밖 — 만 센다.
+  들여 연 fence 안의 열 0 마커를 세는 것은 의도한 한계로 spec Ontology에 적었다.
+- 변이 확인: 열 0 조건·백틱 info 규칙·닫는 줄 들여쓰기 제한·fence 추적·CRLF 줄 분리를 각각 빼면 done-guard 테스트가 실패(exit 1), 복원 후 통과.
+- 소급 재측정: 단순화 전후 모두 270개로, 저장소 artifact 전체의 판정이 같다(파일별 kind 목록 대조).
+- S2 na — 사람 승인은 세션 응답이라 저장소만으로 확인할 수 없다. S3·S4·S5 pass.
 
 ## Learnings
 

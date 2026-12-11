@@ -11,7 +11,7 @@
 
 
 ## 범위 (In / Out)
-- **In**: `src/commands/pr-check.mjs`(리뷰 기록 없음 안내 note), `src/commands/task.mjs` `parseIsoInstant`(문자열만 — 리뷰 P2), `src/md-fence.mjs`(fence 규칙 공유)·`src/commands/review.mjs`·`parseReviewMarkers`(fence 밖만 — 2차 P2, done 가드 포함), `docs/harness-overview.html`(생성물), `tests/done-guard.test.mjs`, `tests/pr-check.test.mjs`,
+- **In**: `src/commands/pr-check.mjs`(리뷰 기록 없음 안내 note), `src/commands/task.mjs` `parseIsoInstant`(문자열만 — 리뷰 P2), `parseReviewMarkers`(열 0 단독 줄·fence 밖만 — done 가드 포함), `commands/harness-review.md`(마커 형태 한 줄), `tests/done-guard.test.mjs`, `tests/pr-check.test.mjs`,
   `commands/harness-ship.md`(리뷰 확인 단계·보고 줄), `skills/harness-ship/SKILL.md`(Codex 미러 한 줄), `tests/ship-command.test.mjs`(pin), `README.md`·`docs/harness-cycle.md`(같은 사실의 다른 자리).
 - **Out**: 차단(exit 1)으로 만들기 — D11 위반이고 사용자가 무시하고 ship할 수 있어야 한다.
   리뷰 품질·신선도(tip이 HEAD인지) 판정 — 기존 done 가드와 같이 "실행됐다는 사실"만 본다.
@@ -38,7 +38,7 @@
    **코드 리뷰** 기록이 하나도 없으면 `권장: 코드 리뷰 기록 없음 — …` note를 낸다. 다이어그램 안내와 같은 notes라
    통과/실패에 영향이 없고, ship 8단계·pre-push 훅·CI 세 호출처에 똑같이 보인다.
    코드 리뷰로 세지 않는 기록: kind `-shipcheck`(문서 정합)·`-contrarian`·`-simplifier`, scope가 코드 대상(`diff`·`worktree`·옛 `branch`,
-   또는 없음)이 아닌 기록(`task-docs`·옛 `release-docs` — codex 1·2차 P2·P3), artifact 리뷰 출력 fence 안에 인용된 마커(2차 P2).
+   또는 없음)이 아닌 기록(`task-docs`·옛 `release-docs` — codex 1·2차 P2·P3), 리뷰 출력에 인용된 마커(2차 P2).
    그 밖의 kind(엔진 이름 그대로, `-adversarial`, `-testcritic`, `-scenario`)는 코드를 본 리뷰로 센다.
 2. **ship 명령 문서** — 2단계(scope) 다음에 "리뷰 확인" 단계를 넣는다. 중요도와 무관하게 이 task의 코드 리뷰 기록을 확인하고,
    없으면 `AskUserQuestion`으로 "리뷰 먼저(권장) / 건너뛰고 ship 계속"을 묻는다. 건너뛰면 막지 않고 보고에
@@ -49,7 +49,8 @@
 
 - **코드 리뷰 기록**: 이 task 판정 창 안의 artifact `harness:review` 마커 또는 `meta.reviews` 성공 항목 중 kind가
   문서 전용 프레이밍(`-shipcheck`·`-contrarian`·`-simplifier`)으로 끝나지 않고 scope가 코드 대상(`diff`·`worktree`·`branch`·없음)인 것.
-  artifact 마커는 fence 밖의 것만 센다.
+  artifact 마커는 줄 맨 앞(열 0)에 단독으로 있고 열 0에서 연 코드 fence 밖인 것만 센다 — CLI가 쓰는 형태다.
+  들여 연 fence 안의 열 0 마커는 구분하지 않는다(의도한 한계 — 손으로 쓴 artifact에서만 생긴다).
 - **리뷰 권장 안내**: pr-check notes의 한 줄. 막지 않는다(D11). 게이트 통과 근거 — 목표·제약·성공 기준·영향 파일이 위에 모두 적혀 있다.
 
 ## Ambiguity 자가진단
