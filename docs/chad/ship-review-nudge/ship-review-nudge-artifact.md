@@ -48,10 +48,19 @@ $ npm run docs:generate && npm run docs:check   (새 모듈 src/md-fence.mjs 인
 harness overview 생성 상태가 최신입니다.
 ```
 
+### 최종 검증 (codex 3차 조치 후)
+```
+$ npm test
+ℹ tests 1491 · pass 1490 · fail 0 · skipped 1
+ℹ tests 1 · pass 1 · fail 0          (perf)
+$ npm run docs:check
+harness overview 생성 상태가 최신입니다.
+```
+
 ### 남은 리스크
 - 리뷰 "품질"·신선도(tip이 HEAD인지)는 보지 않는다 — 실행 사실만 본다(done 가드와 같은 한계).
 - 손으로 쓴 artifact 마커도 기록으로 센다 — 안내 목적이라 `review: required`와 같은 관대한 기준을 택했다.
-- 닫히지 않은 fence(손으로 깨뜨린 artifact)는 그 뒤 마커를 모두 숨긴다 — CLI는 `fenceFor`로 항상 닫으므로 손 편집에서만 생긴다.
+- fence 판정은 CommonMark 부분 구현이다(목록·인용 접두, 백틱 info 규칙까지). 닫히지 않은 fence(손으로 깨뜨린 artifact)는 그 뒤 마커를 모두 숨긴다 — CLI는 `fenceFor`로 항상 닫으므로 손 편집에서만 생긴다.
 - 공용 파서 `parseIsoInstant` 수정은 done 가드 판정에도 닿는다 — 문자열이 아닌 시각(손으로 깨뜨린 meta)을 이제 없는 기록으로 본다.
 - `CHANGELOG.md`는 릴리스 때 갱신한다(이 task에서 건드리지 않음).
 
@@ -114,6 +123,33 @@ harness overview 생성 상태가 최신입니다.
   제외 목록 대신 코드 대상 scope 허용 목록(`diff`·`worktree`·`branch`, 없음은 옛 손 마커로 인정)으로 바꿨다.
 - 변이 확인: `stripFenced` 제거 → `fence 안에 인용된 마커는 기록이 아니다` 실패(exit 1), 허용 목록을 task-docs 제외로 되돌림 →
   `옛 release-docs 같은 문서 scope 는 세지 않는다` 실패(exit 1). 둘 다 복원 후 통과.
+
+### 2026-12-11T09:39:57.978Z — codex (harness-team review)
+
+- engine: codex · model: default · scope: diff · base: refs/remotes/origin/main · mergeBase: 0df686c24d64da5309006a9993b49346de013b76 · tip: 2f4e6b57cc31198910823197792c3b9f07867934 · exit 0 · 1707 B
+
+```text
+- **P2** [src/md-fence.mjs:9](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/src/md-fence.mjs:9) — 목록 항목과 같은 줄에서 시작하는 fence를 놓쳐 인용 마커만으로 `review: required`와 레거시 `verify: required`가 모두 통과하고, 들여쓴 닫는 줄을 새 fence로 읽어 뒤의 실제 마커까지 누락합니다. [CommonMark 목록 규칙](https://spec.commonmark.org/0.31.2/#list-items)
+- **P2** [src/md-fence.mjs:15](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/src/md-fence.mjs:15) — 줄 전체를 백틱 3개로 감싼 인라인 코드를 열린 fence로 오인해 뒤의 실제 마커로도 `done` 가드가 실패하고, 리뷰 블록은 `## Learnings` 뒤에 삽입됩니다. [CommonMark fence 규칙](https://spec.commonmark.org/0.31.2/#fenced-code-blocks)
+- **P3** [skills/harness-ship/SKILL.md:30](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/skills/harness-ship/SKILL.md:30) — 스킬은 `diff`와 `worktree`만 인정한다고 안내해, 레거시 `branch` 또는 scope 없는 마커를 인정하는 `pr-check`와 리뷰 권장 여부가 달라질 수 있습니다.
+
+`git status`와 `refs/remotes/origin/main` 기준 `git diff`로 검토했습니다. 기존 artifact 202개에서 유효 마커 4개가 제외됐으며, 필수 리뷰·검증 증거를 잃은 task는 0건이었습니다. 읽기 전용 테스트 11건과 문서 검사, `git diff --check`가 통과했고 두 P2는 `collectDoneIssues`에서 인메모리로 재현했습니다. 전체 테스트 스위트는 미실행이며 작업 트리 변경은 없습니다.
+
+**최종 판정 — P1 없음. P2 두 건을 수정한 뒤 머지를 권장합니다.**
+```
+
+<!-- harness:review kind=codex scope=diff tip=2f4e6b57cc31198910823197792c3b9f07867934 at=2026-12-11T09:39:57.978Z -->
+
+판별·조치 (2026-12-11, 3차):
+- **P2 목록·인용 접두 뒤 fence — 진짜 결함, 고침.** `node -e` 재현: `- ```text` … `  ```` 뒤 실제 마커는 숨고 안의 인용만 셌다(`["quoted"]`),
+  `> ```` 인용 fence 안 마커도 셌다(`["quoted","real"]`). `src/md-fence.mjs` 여는 줄이 목록(`- `·`1. `)·인용(`>`) 접두를,
+  닫는 줄이 들여쓰기·`>` 접두를 허용한다.
+- **P2 "```npm test```" 한 줄을 fence로 오인 — 진짜 결함, 고침.** 재현: 뒤 실제 마커가 숨었다(`[]`). CommonMark대로 백틱 fence의
+  info string에 백틱이 있으면 fence가 아니다. `insertBeforeHeading`도 같은 규칙이라 리뷰 블록 삽입 위치도 함께 바로잡힌다.
+- **P3 스킬의 scope 안내가 pr-check와 다름 — 맞음, 고침.** ship 명령·Codex 스킬에 옛 `branch`·scope 없음 인정을 적었다.
+- 테스트: `parseReviewMarkers` 단언에 list·ordered·quote·inline 4경우 추가. 변이 확인: 목록 접두 허용을 빼면, 백틱 info 검사를
+  빼면 각각 done-guard 테스트 실패(exit 1), 복원 후 통과.
+- 소급 영향 재측정(새 규칙): 유효 마커 271 중 267 인정 — 빠지는 4개는 2차 측정과 같은 4개 artifact의 인용·초안이고 잃는 kind 없음.
 
 ## Learnings
 
