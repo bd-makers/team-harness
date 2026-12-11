@@ -85,6 +85,21 @@ $ npm run docs:check
 harness overview 생성 상태가 최신입니다.
 ```
 
+### 최종 검증 (shipcheck 2차 S1 조치 후)
+`npm test > /tmp/full9.log 2>&1` → exit 0, `grep -E "^ℹ (tests|pass|fail|skipped)" /tmp/full9.log` 원문:
+```
+ℹ tests 1491
+ℹ pass 1490
+ℹ fail 0
+ℹ skipped 1
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+ℹ skipped 0
+$ npm run docs:check
+harness overview 생성 상태가 최신입니다.
+```
+
 ### 남은 리스크
 - 리뷰 "품질"·신선도(tip이 HEAD인지)는 보지 않는다 — 실행 사실만 본다(done 가드와 같은 한계).
 - 손으로 쓴 artifact 마커도 기록으로 센다 — 안내 목적이라 `review: required`와 같은 관대한 기준을 택했다.
@@ -215,6 +230,33 @@ harness overview 생성 상태가 최신입니다.
   ```
 - **S2 na — 문서 보강.** 사람 승인 단계의 근거: 2026-12-11 세션에서 사용자가 AskUserQuestion "spec 승인" 질문에 "승인"으로 답했다.
 - **S5 BLOCKER — 맞음, 고침.** 최종 `npm test` 기록을 재편집 요약에서 러너 출력 원문 줄(`grep -E "^ℹ "`)로 바꿨다.
+
+### 2026-12-11T09:54:42.452Z — codex-shipcheck (harness-team review)
+
+- engine: codex · model: default · scope: diff · base: refs/remotes/origin/main · mergeBase: 0df686c24d64da5309006a9993b49346de013b76 · tip: 839c6704f1aa26909e55e70414a2a3d3516bdcd8 · exit 0 · 3599 B
+
+```text
+`refs/remotes/origin/main` 대비 17개 파일을 읽기 전용으로 검토했습니다. `git status`는 깨끗했고 `git diff --check`와 `pr-check`는 종료 코드 `0`이었습니다. 파서 테스트 4건, ship 테스트 7건, 문서 생성 상태 검사가 통과했습니다. 전체 `npm test`는 기존 로그로 대조했으며, 파일 변경은 없습니다.
+
+| ID | 항목 | 심각도 | 판정 | 근거 |
+|---|---|---|---|---|
+| S1 | Spec 요구사항과 구현 일치 | BLOCKER | **fail** | diff의 `raw.replace(/\r$/, '')`와 반복 접두 패턴으로 직전 CRLF·목록/인용 중첩 재현은 모두 `["real"]`을 반환했습니다. 다만 spec은 “artifact 마커는 fence 밖의 것만 센다”고 명시합니다. `CLOSE_RE`의 `[ \t]*`는 최상위 fence 본문에서 공백 네 칸 뒤 백틱 세 개를 닫는 줄로 오인합니다. 이 입력에서 파서는 `["quoted"]`를 반환해 인용 마커를 세고 실제 마커를 누락했습니다. [Spec](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/chad/ship-review-nudge/ship-review-nudge-spec.md:50) · [파서 diff](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/src/md-fence.mjs:10) · [CommonMark fence 규칙](https://spec.commonmark.org/0.31.2/#fenced-code-blocks) |
+| S2 | Plan 체크 항목의 변경·커밋 근거 | MAJOR | **na** | 1·2의 `권장: 코드 리뷰 기록 없음`과 `리뷰 확인`은 `52e9704a`, 3의 `최종 검증`은 `839c6704`, 3a의 `stripFenced(artifact)`와 CRLF 테스트는 `a60edc3d`·`adcb3718`에서 확인했습니다. 사람 승인 단계에는 `AskUserQuestion 응답 "승인"`이 추가됐으나, 원 세션 응답은 독립적으로 확인할 수 없었습니다. [Plan](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/chad/ship-review-nudge/ship-review-nudge-plan.md:7) |
+| S3 | 변경 범위 준수 | MAJOR | **pass** | 제품·테스트 변경은 spec의 `In` 목록에 대응합니다. 생성 HTML에는 `<code>src/md-fence.mjs</code>` 인벤토리 행이 추가됐고, 나머지는 해당 task의 문서와 리뷰 메타데이터입니다. [Spec 범위](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/chad/ship-review-nudge/ship-review-nudge-spec.md:13) · [생성 HTML](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/harness-overview.html:2079) |
+| S4 | 리뷰 결과와 마커 기록 | MAJOR | **pass** | `meta.reviews` 4건 모두 artifact `## Reviews`의 `harness:review` 마커와 `kind`, `scope`, `tip`, `at`이 일치합니다. 직전 리뷰의 `kind=codex-shipcheck scope=diff` 마커도 확인했습니다. [메타데이터](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/chad/ship-review-nudge/ship-review-nudge-meta.json:11) · [Artifact 마커](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/chad/ship-review-nudge/ship-review-nudge-artifact.md:200) |
+| S5 | 검증 명령과 실제 출력 인용 | BLOCKER | **pass** | artifact의 `npm test > /tmp/full8.log 2>&1` 아래 `ℹ tests 1491`, `ℹ pass 1490`, `ℹ fail 0`, `ℹ skipped 1`을 포함한 8줄이 원본 로그와 줄 단위로 일치합니다. 문서 검사도 `harness overview 생성 상태가 최신입니다.`를 출력했습니다. [Artifact 최종 검증](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/chad/ship-review-nudge/ship-review-nudge-artifact.md:73) |
+
+**최종 판정 · PR 준비 보류.** 실패 항목은 **S1** 한 건입니다. 최상위 fence 본문의 4칸 들여쓰기를 닫는 fence로 오인해 리뷰 마커 판정이 뒤바뀝니다.
+```
+
+<!-- harness:review kind=codex-shipcheck scope=diff tip=839c6704f1aa26909e55e70414a2a3d3516bdcd8 at=2026-12-11T09:54:42.452Z -->
+
+판별·조치 (2026-12-11, shipcheck 2차):
+- **S1 BLOCKER — 진짜 결함, 고침.** 재현: 최상위 fence 본문의 4칸 들여쓴 닫는 줄을 fence 끝으로 오인해 `["quoted"]`.
+  닫는 줄 들여쓰기를 여는 열 + 3 이하로 제한했다. 더해, 닫는 줄을 잊은 인용·목록 fence는 컨테이너가 끝나면 닫힌 것으로 본다.
+- 변이 확인: 들여쓰기 제한·인용 종료·목록 종료 규칙을 각각 빼면 `indentedBody`·`quoteEnds`·`listEnds` 단언이 실패(exit 1), 복원 후 통과.
+- 소급 재측정: 원시 마커 273 중 269 인정. 빠지는 4개는 이전과 같은 4개 artifact이고 잃는 kind 없음.
+- S2 na — 사람 승인은 세션 응답이라 저장소만으로 독립 확인할 수 없다(그대로 둔다). S3·S4·S5 pass.
 
 ## Learnings
 
