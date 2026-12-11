@@ -27,7 +27,7 @@ Use this skill as the Codex equivalent of Claude Code `/harness-ship`.
 - Code review is recommended for every change, not only important ones, and never blocks: right after
   the scope step, check the task's code review record (successful `meta.reviews` entries and artifact
   `harness:review` markers outside code fences; `-shipcheck`, `-contrarian`, `-simplifier` and any scope
-  other than `diff`/`worktree`, such as `task-docs`, do not count). When there is none, say so
+  other than `diff`, `worktree`, legacy `branch` or none, such as `task-docs`, do not count). When there is none, say so
   explicitly and ask whether to run `harness-review` first or continue the ship. If the user continues,
   or this session cannot ask, carry on and report `코드 리뷰: 미실행` with the reason — never skip silently.
 - The diagram output belongs at the active task directory and defaults to a self-contained

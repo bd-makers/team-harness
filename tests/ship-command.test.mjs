@@ -86,7 +86,7 @@ test('ship: 코드 리뷰 기록이 없으면 리뷰를 먼저 권하고, 건너
   const command = await read('commands/harness-ship.md');
   assert.match(command, /코드 리뷰는 권장이고, 없으면 반드시 알린다/);
   assert.match(command, /변경의 중요도와 무관하게 이 task의 코드 리뷰 기록이 있는지 본다/);
-  assert.match(command, /`-shipcheck`·`-contrarian`·`-simplifier`\)과 코드를 보지 않는 scope\(`diff`·`worktree`가 아닌 `task-docs` 등\) 기록은 코드 리뷰로 세지 않는다/);
+  assert.match(command, /`-shipcheck`·`-contrarian`·`-simplifier`\)과 코드를 보지 않는 scope\(`diff`·`worktree`·옛 `branch`·없음이 아닌 `task-docs` 등\) 기록은 코드 리뷰로 세지 않는다/);
   assert.match(command, /`\/harness-review`를 먼저\s+돌릴까요\(권장\), 건너뛰고 ship을 계속할까요\?/);
   assert.match(command, /코드 리뷰: 미실행 \(사용자 선택\)/);
   assert.match(command, /조용히 넘어가지 않는다/);

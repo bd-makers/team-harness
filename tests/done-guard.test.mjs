@@ -649,6 +649,18 @@ test('parseReviewMarkers: 코드 fence 안(``` · ~~~ · 더 긴 fence)에 인�
     m('real'),
   ].join('\n');
   assert.deepEqual(parseReviewMarkers(artifact).map(x => x.kind), ['real']);
+
+  // codex 3차 P2: 목록·인용 접두 뒤 fence 는 fence 다(안의 인용은 빼고, 들여쓴 닫는 줄 뒤 실제 마커는 센다).
+  // "```npm test```" 한 줄은 인라인 코드라 뒤의 실제 마커를 숨기지 않는다.
+  const edges = {
+    list: ['- ```text', `  S4 ${m('quoted')}`, '  ```', m('real')],
+    ordered: ['1. ~~~', `   ${m('quoted')}`, '   ~~~', m('real')],
+    quote: ['> ```', `> ${m('quoted')}`, '> ```', m('real')],
+    inline: ['```npm test``` 로 확인', m('real')],
+  };
+  for (const [name, lines] of Object.entries(edges)) {
+    assert.deepEqual(parseReviewMarkers(lines.join('\n')).map(x => x.kind), ['real'], name);
+  }
 });
 
 test('parseReviewMarkers: 비-ISO8601 at은 무시 — Date.parse의 관대한 파싱 차단 (codex 리뷰 P2)', () => {

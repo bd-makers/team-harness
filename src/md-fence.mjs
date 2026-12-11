@@ -1,19 +1,31 @@
 // Markdown 코드 fence 추적 — artifact 에 리뷰 블록을 끼워 넣는 쪽(review insertBeforeHeading)과 리뷰 마커를 읽는 쪽
 // (task parseReviewMarkers)이 같은 규칙을 쓴다. 두 벌이면 fence 규칙이 갈린다.
+//
+// CommonMark 를 전부 구현하지 않고, 어긋나면 실제 마커를 숨기거나 인용 마커를 세는 경우만 따른다(codex 3차 리뷰 P2):
+// - 목록 항목(`- `·`1. `)·인용(`> `) 접두 뒤의 fence 도 fence 다. 그 안 줄은 들여쓰기·`>` 가 붙어 닫힌다.
+// - 백틱 fence 의 info string 에는 백틱이 없다 — "```npm test```" 한 줄은 인라인 코드이지 fence 가 아니다.
+// - 닫는 줄은 같은 문자, 연 길이 이상, 뒤에 공백만(접두 들여쓰기·`>` 는 허용).
+const OPEN_RE = /^[ \t]*(?:>[ \t]*)*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(`{3,}|~{3,})(.*)$/;
+const CLOSE_RE = /^[ \t]*(?:>[ \t]*)*(`{3,}|~{3,})[ \t]*$/;
 
-// 줄마다 fence(여닫는 줄 포함) 안인가. 닫는 fence 는 같은 문자로, 연 길이 이상이어야 한다 (CommonMark).
+// 줄마다 fence(여닫는 줄 포함) 안인가.
 export function fencedLines(lines) {
   const mask = [];
   let fence = null;
   for (const line of lines) {
-    const open = line.match(/^\s{0,3}(`{3,}|~{3,})/);
     if (fence) {
-      if (open && open[1][0] === fence[0] && open[1].length >= fence.length && !line.slice(open[0].length).trim()) fence = null;
+      const close = line.match(CLOSE_RE);
+      if (close && close[1][0] === fence[0] && close[1].length >= fence.length) fence = null;
       mask.push(true);
       continue;
     }
-    if (open) fence = open[1];
-    mask.push(Boolean(open));
+    const open = line.match(OPEN_RE);
+    if (open && !(open[1][0] === '`' && open[2].includes('`'))) {
+      fence = open[1];
+      mask.push(true);
+      continue;
+    }
+    mask.push(false);
   }
   return mask;
 }
