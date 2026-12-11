@@ -49,10 +49,23 @@ harness overview 생성 상태가 최신입니다.
 ```
 
 ### 최종 검증 (codex 3차 조치 후)
+`npm test > /tmp/full7.log 2>&1` → exit 0, 요약 줄 원문(`grep -E "^ℹ " /tmp/full7.log`):
 ```
 $ npm test
-ℹ tests 1491 · pass 1490 · fail 0 · skipped 1
-ℹ tests 1 · pass 1 · fail 0          (perf)
+ℹ tests 1491
+ℹ pass 1490
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 87697.571125
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1672.620084
 $ npm run docs:check
 harness overview 생성 상태가 최신입니다.
 ```
@@ -150,6 +163,33 @@ harness overview 생성 상태가 최신입니다.
 - 테스트: `parseReviewMarkers` 단언에 list·ordered·quote·inline 4경우 추가. 변이 확인: 목록 접두 허용을 빼면, 백틱 info 검사를
   빼면 각각 done-guard 테스트 실패(exit 1), 복원 후 통과.
 - 소급 영향 재측정(새 규칙): 유효 마커 271 중 267 인정 — 빠지는 4개는 2차 측정과 같은 4개 artifact의 인용·초안이고 잃는 kind 없음.
+
+### 2026-12-11T09:47:19.442Z — codex-shipcheck (harness-team review)
+
+- engine: codex · model: default · scope: diff · base: refs/remotes/origin/main · mergeBase: 0df686c24d64da5309006a9993b49346de013b76 · tip: 1c03fbcef0e5a3107a1ec9f9a2aa3fd6762dd5c2 · exit 0 · 3474 B
+
+```text
+`refs/remotes/origin/main` 대비 17개 파일을 읽기 전용으로 검토했습니다. `git status`에서 작업 트리가 깨끗했고, `git diff --check`는 종료 코드 `0`이었습니다. Ship 테스트 7건, 파서 테스트 2건, 문서 생성 상태 검사가 통과했습니다. 임시 파일을 만드는 전체 `npm test`는 재실행하지 않았습니다.
+
+| ID | 항목 | 심각도 | 판정 | 근거 |
+|---|---|---|---|---|
+| S1 | Spec 요구사항과 구현 일치 | BLOCKER | **fail** | Spec은 “artifact 마커는 fence 밖의 것만 센다”고 명시합니다. diff는 `text.split('\n')`으로 줄을 나누고, 여는 fence 정규식은 CRLF의 `\r`을 처리하지 못합니다. 인메모리 재현에서 같은 입력이 LF에서는 `["real"]`, CRLF에서는 `["quoted","real"]`을 반환했습니다. 목록 안에 인용문을 둔 fence에서는 `["quoted"]`를 반환해 실제 마커까지 누락했습니다. [Spec](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/chad/ship-review-nudge/ship-review-nudge-spec.md:50) · [파서](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/src/md-fence.mjs:8) |
+| S2 | Plan 완료 항목의 근거 | MAJOR | **na** | 1·2·3a의 변경은 `52e9704a`, `a60edc3d`, `caafd517`에서 확인했습니다. 3의 검증 기록도 커밋에 있습니다. `[x] [사람] spec 검토 승인 — chad`는 체크 문구만 있어 실제 승인 여부를 독립적으로 확인할 수 없었습니다. [Plan](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/chad/ship-review-nudge/ship-review-nudge-plan.md:7) |
+| S3 | 스코프 준수 | MAJOR | **pass** | 제품·테스트 변경은 spec의 `In` 목록에 대응합니다. 생성 HTML diff는 `<code>src/md-fence.mjs</code>` 인벤토리 행을 추가하며, 나머지 추가 파일은 이 task의 문서와 리뷰 메타데이터입니다. [Spec 범위](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/chad/ship-review-nudge/ship-review-nudge-spec.md:13) · [생성 HTML](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/harness-overview.html:2078) |
+| S4 | 리뷰와 마커 기록 | MAJOR | **pass** | 메타데이터에 기록된 리뷰 3건 모두 artifact `## Reviews`의 `kind=codex` 마커와 일치합니다. `08:43:48.379Z`와 `08:55:58.091Z`는 `scope=worktree`, `09:39:57.978Z`는 `scope=diff`이며 세 건 모두 `tip`도 일치합니다. [리뷰 메타데이터](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/chad/ship-review-nudge/ship-review-nudge-meta.json:11) · [Artifact Reviews](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/chad/ship-review-nudge/ship-review-nudge-artifact.md:68) |
+| S5 | 검증 명령과 실제 출력 인용 | BLOCKER | **fail** | `docs:check`는 명령과 실제 출력 문구를 기록했습니다. 최종 `npm test`의 `ℹ tests 1491 · pass 1490 · fail 0 · skipped 1`은 재편집한 요약입니다. 테스트 러너는 `ℹ tests`, `ℹ pass`, `ℹ fail`을 각각 별도 줄에 출력하며, 최종 기록에 해당 출력 발췌가 없습니다. [Artifact 최종 검증](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/chad/ship-review-nudge/ship-review-nudge-artifact.md:51) |
+
+**최종 판정 — PR 준비 보류.** 실패 항목은 **S1** fence 안의 인용 마커를 리뷰 기록으로 집계하는 파서 동작과 **S5** 최종 `npm test`의 실제 출력 인용 누락입니다.
+```
+
+<!-- harness:review kind=codex-shipcheck scope=diff tip=1c03fbcef0e5a3107a1ec9f9a2aa3fd6762dd5c2 at=2026-12-11T09:47:19.442Z -->
+
+판별·조치 (2026-12-11, shipcheck):
+- **S1 BLOCKER — 진짜 결함, ship에서는 보고만(문서만 고친다는 ship 계약).** `node -e` 재현: 같은 입력이 LF `["real"]`, CRLF
+  `["quoted","real"]`(여는 정규식이 `\r`을 못 넘김), 목록 안 인용 fence `- > ```` `["quoted"]`(실제 마커 숨김).
+  저장소 artifact 중 CRLF는 0개(`git ls-files --eol`)지만 Windows `autocrlf` 작업 트리를 읽는 done 가드는 닿는다. 수정은 사용자 지시 대기.
+- **S2 na — 문서 보강.** 사람 승인 단계의 근거: 2026-12-11 세션에서 사용자가 AskUserQuestion "spec 승인" 질문에 "승인"으로 답했다.
+- **S5 BLOCKER — 맞음, 고침.** 최종 `npm test` 기록을 재편집 요약에서 러너 출력 원문 줄(`grep -E "^ℹ "`)로 바꿨다.
 
 ## Learnings
 

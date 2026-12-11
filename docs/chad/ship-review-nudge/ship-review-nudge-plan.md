@@ -4,7 +4,7 @@
 코드 리뷰 기록 없이 ship하면 pr-check와 ship 절차가 그 사실을 명시적으로 알리고 리뷰를 먼저 권한다(막지 않음).
 
 ## 단계
-- [x] [사람] spec 검토 승인 — chad
+- [x] [사람] spec 검토 승인 — chad (2026-12-11 세션 AskUserQuestion 응답 "승인")
 - [x] 1. pr-check: 코드 리뷰 기록 없음 note + 테스트
 - [x] 2. ship 명령 문서: 리뷰 확인 단계·보고 줄, Codex 스킬 미러, pin 테스트, README·harness-cycle 동기화
 - [x] 3. 전체 테스트·docs:check 통과

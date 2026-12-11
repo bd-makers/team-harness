@@ -44,6 +44,18 @@
       "at": "2026-12-11T09:39:57.978Z",
       "exitCode": 0,
       "outputBytes": 1707
+    },
+    {
+      "kind": "codex-shipcheck",
+      "engine": "codex",
+      "model": null,
+      "scope": "diff",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "0df686c24d64da5309006a9993b49346de013b76",
+      "tip": "1c03fbcef0e5a3107a1ec9f9a2aa3fd6762dd5c2",
+      "at": "2026-12-11T09:47:19.442Z",
+      "exitCode": 0,
+      "outputBytes": 3474
     }
   ]
 }
