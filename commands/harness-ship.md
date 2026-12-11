@@ -47,7 +47,7 @@ Raw slash-command 인수:
    `next_actions`에 "base 를 판정하지 못해" 경고가 있으면 미커밋만으로 내려간 판정이다(`base`·`mergeBase`가 `null`) — `--base <ref>`로 다시 판정한다.
 
    **리뷰 확인 (권장 — 막지 않는다)** — 변경의 중요도와 무관하게 이 task의 코드 리뷰 기록이 있는지 본다:
-   `<name>-meta.json`의 `reviews` 성공 항목과 artifact `## Reviews`의 `harness:review` 마커 중 이 task 판정 창(재개했으면
+   `<name>-meta.json`의 `reviews` 성공 항목과 artifact(절 무관)의 `harness:review` 마커 중 이 task 판정 창(재개했으면
    재개 뒤) 안의 것(마커는 줄 맨 앞 단독 줄이고 코드 fence 밖인 것만). 문서만 보는 프레이밍(`-shipcheck`·`-contrarian`·`-simplifier`)과 코드를 보지 않는 scope(`diff`·`worktree`·옛 `branch`·없음이 아닌 `task-docs` 등) 기록은 코드 리뷰로 세지 않는다 —
    8번 `pr-check`의 `권장: 코드 리뷰 기록 없음` 안내와 같은 기준이다. 기록이 없으면 **ship을 계속하기 전에**
    그 사실을 명시하고 `AskUserQuestion`으로 묻는다: "코드 리뷰 기록이 없습니다 — `/harness-review`를 먼저

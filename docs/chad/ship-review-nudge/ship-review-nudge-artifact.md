@@ -318,6 +318,34 @@ harness overview 생성 상태가 최신입니다.
 - 소급 재측정: 단순화 전후 모두 270개로, 저장소 artifact 전체의 판정이 같다(파일별 kind 목록 대조).
 - S2 na — 사람 승인은 세션 응답이라 저장소만으로 확인할 수 없다. S3·S4·S5 pass.
 
+### 2026-12-11T10:38:04.914Z — codex-shipcheck (harness-team review)
+
+- engine: codex · model: default · scope: diff · base: refs/remotes/origin/main · mergeBase: 0df686c24d64da5309006a9993b49346de013b76 · tip: 542fc6dd76ef691d77b1a6117f8087c631f7c7ca · exit 0 · 3014 B
+
+```text
+직전 S1의 인용 백틱 회귀는 해소됐습니다. LF·CRLF 모두 fence 안의 인용 마커를 건너뛰고 실제 마커만 집계했습니다. 리뷰 블록도 `## Learnings` 앞에 삽입됐습니다.
+
+`refs/remotes/origin/main` 대비 15개 파일을 검토했습니다. `git status`는 깨끗했고 `git diff --check`와 `pr-check`는 종료 코드 0이었습니다. 파서 테스트 4건, ship 테스트 7건, 문서 생성 상태 검사가 통과했습니다. 전체 `npm test` 결과는 기존 로그와 대조했습니다. 파일 변경은 없습니다.
+
+| ID | 항목 | 심각도 | 판정 | 근거 |
+|---|---|---|---|---|
+| S1 | Spec 요구사항과 구현 일치 | BLOCKER | **fail** | Spec은 판정 창 안의 “artifact `harness:review` 마커”를 인정하고, `pr-check`는 `parseReviewMarkers(artifact ?? '')`로 전체 본문을 읽습니다. Ship 명령은 “artifact `## Reviews`의 … 마커”만 보면서 “같은 기준”이라고 명시합니다. 판정 창 안의 유효 마커가 `## 결과`에만 있고 메타 기록이 없으면 두 기준의 리뷰 권장 여부가 갈립니다. [Spec](docs/chad/ship-review-nudge/ship-review-nudge-spec.md#ontology) · [pr-check](src/commands/pr-check.mjs#L92) · [Ship 명령](commands/harness-ship.md#L49) |
+| S2 | Plan 완료 항목의 변경·커밋 근거 | MAJOR | **na** | `권장: 코드 리뷰 기록 없음`, `리뷰 확인`, 마커 파서 변경과 `최종 검증` 기록은 diff에서 확인했습니다. `[사람] spec 검토 승인`의 `AskUserQuestion 응답 "승인"`은 원 세션 응답을 확인할 수 없었습니다. [Plan](docs/chad/ship-review-nudge/ship-review-nudge-plan.md#L6) |
+| S3 | 변경 범위 준수 | MAJOR | **pass** | Spec의 `In`에 `pr-check.mjs`, `task.mjs`, ship·review 문서, 미러, 테스트, README·cycle 문서가 명시돼 있습니다. 나머지 diff는 이 task의 문서와 메타데이터입니다. [Spec 범위](docs/chad/ship-review-nudge/ship-review-nudge-spec.md#L13) |
+| S4 | 리뷰 결과와 마커 기록 | MAJOR | **pass** | `## Reviews`의 마커 6건이 `meta.reviews`와 `kind`, `scope`, `tip`, `at`까지 일치합니다. 결과가 생성되지 않은 두 시도도 “서버 연결 실패로 두 번 exit 1”로 기록돼 있습니다. [Artifact](docs/chad/ship-review-nudge/ship-review-nudge-artifact.md#reviews) · [메타데이터](docs/chad/ship-review-nudge/ship-review-nudge-meta.json#L11) |
+| S5 | 검증 명령과 실제 출력 인용 | BLOCKER | **pass** | `npm test > /tmp/full10.log 2>&1`의 `ℹ tests 1491`, `ℹ pass 1490`, `ℹ fail 0`을 포함한 8줄이 원본 로그와 일치했습니다. 문서 검사도 인용된 `harness overview 생성 상태가 최신입니다.`를 출력했습니다. [Artifact 최종 검증](docs/chad/ship-review-nudge/ship-review-nudge-artifact.md#L103) |
+
+**최종 판정 · PR 준비 보류.** 실패는 **S1(BLOCKER)** 한 건입니다. Ship 명령과 `pr-check`가 리뷰 마커를 찾는 범위가 다릅니다.
+```
+
+<!-- harness:review kind=codex-shipcheck scope=diff tip=542fc6dd76ef691d77b1a6117f8087c631f7c7ca at=2026-12-11T10:38:04.914Z -->
+
+판별·조치 (2026-12-11, shipcheck 4차 — codex):
+- 직전 S1(인용 백틱 회귀) 해소를 확인받았다.
+- **S1 BLOCKER — 맞음, 문서 고침.** ship 명령은 `## Reviews` 절의 마커만, pr-check·done 가드는 artifact 전체를 본다고 적혀 기준이
+  달랐다. 코드가 기존 동작(절 무관 전체 스캔)이므로 ship 명령 문구를 "artifact(절 무관)"로 맞췄다.
+- S2 na — 사람 승인은 세션 응답이라 저장소만으로 확인할 수 없다. S3·S4·S5 pass.
+
 ## Learnings
 
 - 리뷰 발견을 오탐으로 닫기 전에 반례 입력 공간을 넓혀 본다 — JS 강제 변환 결함은 `{}`가 아니라 `toString`을 가린 객체에서 난다.
