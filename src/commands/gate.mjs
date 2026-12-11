@@ -360,7 +360,10 @@ async function gateSuggest(ctx) {
   const proposal = await buildProposal(ctx.targetDir, await resolveStack(ctx.targetDir, pin), { shape });
   console.log(describeProposal(proposal));
   const overwriting = existing !== null;
-  if (overwriting) console.log(`  현재 commit: ${JSON.stringify(existing.commit ?? null)} — 기록하면 ${GATES_REL} 전체(commit·format·fingerprint)를 덮어씁니다.`);
+  if (overwriting) {
+    const opts = existing.commandOptions && typeof existing.commandOptions === 'object' ? ` · 현재 commandOptions 키: ${JSON.stringify(Object.keys(existing.commandOptions))}` : '';
+    console.log(`  현재 commit: ${JSON.stringify(existing.commit ?? null)}${opts} — 기록하면 ${GATES_REL} 전체(commit·format·fingerprint·commandOptions)를 덮어씁니다.`);
+  }
   const ok = ctx.flags.yes || await confirm(`이 제안을 ${GATES_REL} 에 기록할까요?`, { defaultYes: !overwriting });
   if (!ok) { console.log('기록하지 않았습니다.'); return; }
   await applyProposal(ctx.targetDir, proposal);

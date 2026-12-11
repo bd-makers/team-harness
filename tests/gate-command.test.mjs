@@ -597,3 +597,21 @@ test('commandOptions S6: gate baseline은 정규화 다중집합을 기록하고
     assert.match(r.errs, /gates\.json 이 없습니다/);
   } finally { await rm(empty, { recursive: true, force: true }); }
 });
+
+test('gate suggest --yes: tsc 제안의 commandOptions를 기록하고 게이트가 그 설정을 받아들인다, 덮어쓸 때 기존 키를 알린다', async () => {
+  const dir = await fixture({ commit: ['custom'], commandOptions: { custom: { changed: ['*.md'] } } });
+  try {
+    await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'x' }));
+    await writeFile(join(dir, 'tsconfig.json'), '{}');
+    const r = await capture(() => gate(dir, ['suggest'], { yes: true }));
+    assert.equal(r.exitCode, undefined, r.errs);
+    assert.match(r.logs.join('\n'), /현재 commit: \["custom"\] · 현재 commandOptions 키: \["custom"\]/);
+    const gates = JSON.parse(await readFile(join(dir, '.harness/gates.json'), 'utf8'));
+    assert.deepEqual(gates.commit, ['npx tsc --noEmit']);
+    assert.deepEqual(Object.keys(gates.commandOptions), ['npx tsc --noEmit']);
+    // 프리셋 기본값이 게이트의 형태 검증을 통과한다: 기준선 파일이 없으니 명령을 그대로 돌려 판정한다.
+    await writeFile(join(dir, '.harness/gates.json'), JSON.stringify({ ...gates, commit: ['node -e ""'], commandOptions: { 'node -e ""': gates.commandOptions['npx tsc --noEmit'] } }));
+    const c = await capture(() => gate(dir, ['commit']));
+    assert.equal(c.exitCode, undefined, c.errs);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

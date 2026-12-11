@@ -79,7 +79,15 @@
     }
   ],
   "commit": [
-    { "when": { "file": "tsconfig.json" }, "run": "{exec} tsc --noEmit" },
+    {
+      "when": { "file": "tsconfig.json" }, "run": "{exec} tsc --noEmit",
+      "changed": ["*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json}", "yarn.lock", "package-lock.json", "pnpm-lock.yaml", "bun.lock", "bun.lockb"],
+      "baseline": {
+        "file": ".harness/baselines/tsc.txt",
+        "match": ["^.+\\(\\d+,\\d+\\): error TS\\d+: ", "^error TS\\d+: "],
+        "normalize": [["\\(\\d+,\\d+\\)", ""]]
+      }
+    },
     { "when": { "script": "lint" }, "run": "{run} lint", "confirm": true },
     { "when": { "script": "test" }, "run": "{run} test" }
   ],
