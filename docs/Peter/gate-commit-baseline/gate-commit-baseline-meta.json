@@ -20,6 +20,18 @@
       "at": "2026-12-11T02:24:59.653Z",
       "exitCode": 0,
       "outputBytes": 3488
+    },
+    {
+      "kind": "claude-shipcheck",
+      "engine": "claude",
+      "model": null,
+      "scope": "diff",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "0df686c24d64da5309006a9993b49346de013b76",
+      "tip": "42d0a8e92cdda50ab64e6f392a2ff53b19f18303",
+      "at": "2026-12-11T02:31:58.057Z",
+      "exitCode": 0,
+      "outputBytes": 5401
     }
   ]
 }

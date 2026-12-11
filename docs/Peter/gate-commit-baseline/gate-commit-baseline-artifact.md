@@ -200,4 +200,77 @@ P1·P2는 없고 P3 다섯 건을 코드와 재현으로 대조했습니다. 재
   `npm test` → `ℹ tests 1499` / `ℹ pass 1498` / `ℹ fail 0` / `ℹ skipped 1`, perf `ℹ pass 1`, exit 0. `doctor` → `All checks passed (plugin-dev mode).` exit 0.
   `release --dry-run` exit 0. `scenario check` → `scenario: pass (7 checked)`.
 
+### 2026-12-11T02:31:58.057Z — claude-shipcheck (harness-team review)
+
+- engine: claude · model: default · scope: diff · base: refs/remotes/origin/main · mergeBase: 0df686c24d64da5309006a9993b49346de013b76 · tip: 42d0a8e92cdda50ab64e6f392a2ff53b19f18303 · exit 0 · 5401 B
+
+```text
+# gate-commit-baseline 사전 검증 결과 (D6, origin/main 대비)
+
+다섯 항목 모두 pass이고, fail은 0건입니다. 아무것도 수정하지 않았습니다. `git status`·`git log`·`git diff`로 diff를 확인하고 spec·plan·artifact와 대조했습니다.
+
+| id | 항목 | 심각도 | 판정 | 근거 |
+|---|---|---|---|---|
+| S1 | spec 요구사항이 diff에 구현됐는가 | BLOCKER | **pass** | 아래 S1 참조 |
+| S2 | plan의 `- [x]` 항목마다 변경·커밋이 있는가 | MAJOR | **pass** | 아래 S2 참조 |
+| S3 | 스코프 밖 변경이 없거나 사유가 기록됐는가 | MAJOR | **pass** | 아래 S3 참조 |
+| S4 | 실행한 리뷰가 마커와 함께 `## Reviews`에 있는가 | MAJOR | **pass** | 아래 S4 참조 |
+| S5 | 검증 결과가 명령과 출력 인용인가 | BLOCKER | **pass** | 아래 S5 참조 |
+
+## 항목별 근거
+
+**S1 (pass)**
+- **`gate.mjs`**: `const SHOW_NEW = 50;`, `maxBuffer: MAX_OUTPUT`, `list = selectByChange(commit, files);`, `기준선 축소 가능 ${shrinkable}줄`, usage `gate commit | baseline | format <file> | suggest`가 있습니다. suggest 경고에는 `현재 commandOptions 키:`가 붙습니다.
+- **`gate baseline`**: `mkdir(dirname(abs), { recursive: true })`로 디렉터리를 만든 뒤 씁니다. 실행이 끝나지 않으면 `아무것도 기록하지 않았습니다`로 끝납니다.
+- **프리셋**: `presets.mjs`의 `evaluate`가 `commandOptions[cmd] = opt`를 채웁니다. `buildProposal`은 단일 모양에서만 이를 싣고, `applyProposal`·`describeProposal`도 바뀌었습니다. `node.json` tsc 항목에는 spec JSON과 같은 `changed`·`baseline`이 들어갔습니다.
+- **D11 제약**: 코드 diff를 `tsc`·`TS\d`로 검색했을 때 맞는 줄이 없습니다. 언어 지식은 프리셋 데이터에만 있습니다.
+- **기존 테스트 무수정**: `tests/gate-command.test.mjs`에서 삭제된 줄이 0줄입니다.
+- **시나리오 테스트**: Done evidence S1–S7의 테스트 이름이 diff에 그대로 있습니다.
+- **spec과 다른 한 곳**: 기준선 파일이 없을 때 안내 줄을 내지 않기로 했습니다. artifact의 "구현 중 내린 결정"에 기록돼 있고, spec 설계 절도 함께 고쳤습니다.
+
+**S2 (pass)**
+- spec 검토 승인: artifact에 "Peter가 'APTS-1491 개발 진행하자'로 구현 착수를 지시" 기록이 있습니다.
+- 다이어그램: `27512de`, 이후 `42d0a8e`에서 갱신했습니다.
+- 실패 테스트 먼저: artifact에 수정 전 코드 기준 `ℹ pass 23` / `ℹ fail 8` 인용이 있습니다. 다만 테스트는 구현과 같은 커밋(`2938090`)에 들어가 있어서, 테스트를 먼저 썼다는 증거는 artifact 기록뿐입니다.
+- `commandOptions`·`changed`·`baseline`·`gate baseline` 구현: `2938090`
+- 프리셋: `ec67f28`
+- 문서: `e109de7` (CHANGELOG, harness-cycle S5 행)
+- 검증: `6006ade`
+- 리뷰와 P3 반영: `ebd6ad9`, `1a413e4`
+- "ship 완료"는 `- [ ]`로 남아 있어 미리 체크하지 않았습니다.
+
+**S3 (pass)** spec과 plan 밖의 변경은 모두 artifact에 사유가 있습니다.
+- `cli-args.mjs`에서 `.harness/config.json` 표기를 `.harness/gates.json`으로 고친 것: artifact에 "낡은 `.harness/config.json` 표기를 … 고쳤습니다(spec In에 추가)"로 남아 있습니다.
+- `baseline.file` 형태 검증을 넓힌 것(저장소 밖 경로, 겹치는 기준선 파일): artifact에 "형태 검증을 넓혔습니다"로 남아 있습니다.
+- `handoff.md`와 `meta.json`은 하네스의 task 표준 파일입니다.
+
+**S4 (pass)**
+- 리뷰는 claude 엔진 1회이며, 마커가 있습니다: `<!-- harness:review kind=claude scope=diff tip=6006ade… at=2026-12-11T02:24:59.653Z -->`
+- `meta.json`의 `reviews`에도 같은 tip과 시각으로 1건이 있습니다.
+- codex를 쓰지 않은 이유(이 PC에 codex CLI 없음, 사용자가 claude로 지정)도 기록돼 있습니다.
+- 기록되지 않은 다른 리뷰가 실행된 흔적은 diff에 없습니다.
+
+**S5 (pass)**
+- artifact `## 검증`에 명령마다 출력이 인용돼 있습니다.
+  - `npm test` → `ℹ tests 1497` / `ℹ pass 1496` / `ℹ fail 0` / `ℹ skipped 1`
+  - `doctor` → `All checks passed (plugin-dev mode).`
+  - `scenario check` → `scenario: pass (7 checked)`
+- e2e 7단계는 각 단계의 `$` 명령, stdout·stderr, exit 코드가 그대로 남아 있습니다.
+- P3 수정 후 다시 돌린 결과도 인용돼 있습니다: `ℹ tests 1499` / `ℹ pass 1498` / `ℹ fail 0`, 새 테스트는 수정 전 `ℹ fail 2`에서 수정 후 `ℹ pass 34`.
+
+## 참고 (fail은 아님)
+- **수정 커밋은 리뷰를 받지 않았습니다.** 리뷰 tip은 `6006ade`입니다. 그 뒤의 `1a413e4`(`gate.mjs` 코드 수정)와 `42d0a8e`는 외부 리뷰를 다시 받지 않았습니다. `review: required` 가드에는 문제가 없지만, 원하시면 재리뷰를 고려하시면 됩니다.
+- **출력이 일부만 인용됐습니다.** `release --dry-run`은 수정 후 재실행분이 "exit 0"만 적혀 있고, e2e에는 `…(중략)…`이 들어 있습니다. 명령과 출력 인용이라는 요건은 충족합니다.
+- **테스트는 다시 돌리지 않았습니다.** 읽기 전용 범위라서 위 실행 결과는 제가 재현한 것이 아니라 artifact에 적힌 인용입니다.
+
+**최종 판정: PASS.** fail 항목은 없습니다.
+```
+
+<!-- harness:review kind=claude-shipcheck scope=diff tip=42d0a8e92cdda50ab64e6f392a2ff53b19f18303 at=2026-12-11T02:31:58.057Z -->
+
+**판별 (작성 세션, 2026-12-11)** — ship 7단계 정합 검증이며, 엔진은 사용자가 고른 claude입니다. S1–S5가 모두 pass이고 BLOCKER fail은 없습니다.
+- 참고 1(수정 커밋 `1a413e4`가 외부 리뷰를 다시 받지 않음): 사실입니다. 다만 변경이 작습니다. 줄바꿈 한 글자 연결, 읽기·쓰기 순서 변경, CHANGELOG 두 문장이고, 새 테스트 2개가 수정 전 코드에서 실패함을 확인했습니다(위 조치 기록). 그래서 재리뷰 없이 진행합니다.
+- 참고 2(`release --dry-run` 재실행분은 exit만 적음, e2e는 중략): 사실입니다. dry-run 출력은 첫 실행 인용과 같아 exit만 남겼고, e2e 중략은 tsc 출력 2,132줄입니다. 조치하지 않습니다.
+- 참고 3(테스트 재실행 안 함): 읽기 전용 검증자의 한계이며, 실행 결과는 위 검증 절의 인용이 정본입니다.
+
 ## Learnings
