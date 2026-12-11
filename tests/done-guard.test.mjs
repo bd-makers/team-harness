@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import {
   runDone, taskArtifactTemplate, taskPlanTemplate, taskSpecTemplate, parsePorcelainPaths,
   parseDoneEvidenceDeclaration, classifyChangedPaths, parseReviewMarkers, DONE_EVIDENCE_DEFAULT, describeDoneScope,
-  VERIFY_KIND_SUFFIXES, parseMetaReviews, isCheckboxOnlyChange,
+  VERIFY_KIND_SUFFIXES, parseMetaReviews, evidenceWindowStart, isCheckboxOnlyChange,
 } from '../src/commands/task.mjs';
 import { taskClosure } from '../src/task-closure.mjs';
 
@@ -1387,6 +1387,10 @@ test('parseMetaReviews: 정규화와 깨진 항목 무시', () => {
     [{ kind: 'codex', at: Date.parse(at), scope: 'diff', tip: 'abc' }]);
   assert.deepEqual(parseMetaReviews(undefined), []);
   assert.deepEqual(parseMetaReviews([{ kind: 'codex-adversarial', at, exitCode: 2 }]), [], 'exitCode ≠ 0 은 증거가 아니다');
+  // 문자열이 아닌 at 은 깨진 항목이다 — toString 을 가린 객체는 던지지 않고, 배열은 시각으로 통과하지 않는다 (codex P2).
+  const odd = JSON.parse(`[{"kind":"codex","at":{"toString":1}},{"kind":"codex","at":["${at}"]},{"kind":"codex","at":5}]`);
+  assert.deepEqual(parseMetaReviews(odd), []);
+  assert.deepEqual(evidenceWindowStart(JSON.parse(`{"reopenedAt":{"toString":null},"firstActivatedAt":["${at}"]}`)), { at: null, iso: null });
 });
 
 test('VERIFY_KIND_SUFFIXES ↔ harness-review.md 접미사 열거 양방향 동기화', async () => {

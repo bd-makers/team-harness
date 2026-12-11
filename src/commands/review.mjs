@@ -147,20 +147,38 @@ export function insertReviewBlock(artifact, block) {
   return insertBeforeHeading(artifact, block, /^## Learnings\b/);
 }
 
+// 줄마다 fence(여닫는 줄 포함) 안인가. 닫는 fence 는 같은 문자로, 연 길이 이상이어야 한다 (CommonMark).
+function fencedLines(lines) {
+  const mask = [];
+  let fence = null;
+  for (const line of lines) {
+    const open = line.match(/^\s{0,3}(`{3,}|~{3,})/);
+    if (fence) {
+      if (open && open[1][0] === fence[0] && open[1].length >= fence.length && !line.slice(open[0].length).trim()) fence = null;
+      mask.push(true);
+      continue;
+    }
+    if (open) fence = open[1];
+    mask.push(Boolean(open));
+  }
+  return mask;
+}
+
+// fence 밖 줄만 남긴다 — 리뷰 블록 안에 인용된 마커(엔진 출력)를 실제 기록으로 세지 않게 한다(pr-check, codex 2차 리뷰 P2).
+export function stripFenced(text) {
+  const lines = text.split('\n');
+  const inFence = fencedLines(lines);
+  return lines.filter((_, i) => !inFence[i]).join('\n');
+}
+
 // fence 밖 첫 `pattern` 헤딩 앞에 block 을 넣는다. 헤딩이 없으면 EOF. `diagram record` 가 `## Reviews`
 // 앞(= `## 결과` 절의 끝)에 한 줄을 넣을 때 같은 fence 추적을 쓴다 — 두 벌이면 fence 규칙이 갈린다.
 export function insertBeforeHeading(artifact, block, pattern) {
   const lines = artifact.split('\n');
-  let fence = null;
+  const inFence = fencedLines(lines);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    const open = line.match(/^\s{0,3}(`{3,}|~{3,})/);
-    if (fence) {
-      // 닫는 fence 는 같은 문자로, 연 길이 이상이어야 한다 (CommonMark).
-      if (open && open[1][0] === fence[0] && open[1].length >= fence.length && !line.slice(open[0].length).trim()) fence = null;
-      continue;
-    }
-    if (open) { fence = open[1]; continue; }
+    if (inFence[i]) continue;
     if (pattern.test(line)) {
       const head = lines.slice(0, i).join('\n').replace(/\s+$/, '');
       const tail = lines.slice(i).join('\n');

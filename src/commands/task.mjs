@@ -944,8 +944,10 @@ export function foldNameStatus(stdout) {
 // 시각으로 받아들인다. 형태를 먼저 보지 않으면 깨진 값이 degrade가 아니라 엉뚱한 창이 된다.
 const ISO_INSTANT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
+// 문자열만 시각 후보다. 손으로 고친 meta 의 `{"toString": 1}` 같은 객체는 정규식의 문자열 변환에서 TypeError 를 던져
+// done 가드·pr-check 를 통째로 죽였고, 배열(`["2026-…"]`)은 문자열로 변환돼 시각으로 통과했다(codex 리뷰 P2, ship-review-nudge).
 function parseIsoInstant(value) {
-  return ISO_INSTANT_RE.test(value ?? '') ? Date.parse(value) : NaN;
+  return typeof value === 'string' && ISO_INSTANT_RE.test(value) ? Date.parse(value) : NaN;
 }
 
 // artifact에 남는 리뷰 마커: <!-- harness:review kind=codex scope=worktree tip=<sha> at=<ISO> -->
