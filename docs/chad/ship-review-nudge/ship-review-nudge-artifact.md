@@ -33,9 +33,25 @@ $ npm run docs:check
 harness overview 생성 상태가 최신입니다.
 ```
 
+### done 가드 확장 (2026-12-11, 사용자 요청)
+- fence 규칙을 `src/md-fence.mjs`(`fencedLines`·`stripFenced`)로 옮기고 `parseReviewMarkers`가 fence 밖만 읽는다 — done 가드
+  (`review: required`·`verify: required`), `migrate --adopt-reviews`, pr-check가 같은 판정을 쓴다. pr-check의 개별 `stripFenced` 호출은 지웠다.
+- 소급 영향 실측(`docs/*/*/*-artifact.md` 전체): fence 밖 마커 266 · fence 안 4. fence 안 4개는 모두 shipcheck 출력의 인용 또는
+  붙여 넣기용 초안(`ledger-only-pr-check`)이고, 네 task 모두 같은 kind의 실제 마커가 fence 밖에 따로 있다 — 판정이 바뀌는 task 없음.
+- 테스트: `parseReviewMarkers` fence 3종(```·~~~·중첩 긴 fence) 단언, `review: required + fence 안 인용 마커뿐 → 차단` 통합 테스트.
+  변이 확인: 파서의 `stripFenced`를 빼면 3개 테스트 실패(exit 1), 복원 후 통과.
+```
+$ npm test   (done 가드 확장 후)
+ℹ tests 1491 · pass 1490 · fail 0 · skipped 1
+ℹ tests 1 · pass 1 · fail 0          (perf)
+$ npm run docs:generate && npm run docs:check   (새 모듈 src/md-fence.mjs 인벤토리 반영)
+harness overview 생성 상태가 최신입니다.
+```
+
 ### 남은 리스크
 - 리뷰 "품질"·신선도(tip이 HEAD인지)는 보지 않는다 — 실행 사실만 본다(done 가드와 같은 한계).
 - 손으로 쓴 artifact 마커도 기록으로 센다 — 안내 목적이라 `review: required`와 같은 관대한 기준을 택했다.
+- 닫히지 않은 fence(손으로 깨뜨린 artifact)는 그 뒤 마커를 모두 숨긴다 — CLI는 `fenceFor`로 항상 닫으므로 손 편집에서만 생긴다.
 - 공용 파서 `parseIsoInstant` 수정은 done 가드 판정에도 닿는다 — 문자열이 아닌 시각(손으로 깨뜨린 meta)을 이제 없는 기록으로 본다.
 - `CHANGELOG.md`는 릴리스 때 갱신한다(이 task에서 건드리지 않음).
 
@@ -93,7 +109,7 @@ harness overview 생성 상태가 최신입니다.
 - **P2 fence 안 인용 마커 — 진짜 결함, 고침.** `parseReviewMarkers`는 파일 전체를 스캔해 리뷰 출력 블록에 인용된 마커도 센다
   (이 artifact의 2차 출력도 `scope=release-docs`를 인용한다). pr-check는 `stripFenced`로 fence 밖만 읽는다 — fence 규칙은
   `review.mjs`의 `insertBeforeHeading`과 같은 `fencedLines` 하나를 공유한다(두 벌 금지). done 가드의 `review: required`도 같은
-  전체 스캔이지만 소급 무효화 위험이 있어 이 task 범위에서 바꾸지 않았다(후속 후보).
+  전체 스캔이었다 — 처음엔 소급 무효화 위험으로 미뤘으나, 사용자 요청으로 같은 task에서 공용 파서를 고쳤다(아래 "done 가드 확장").
 - **P3 옛 `scope=release-docs` — 맞음, 고침.** 저장소 실측: scope 분포 worktree 237·diff 170·branch 1·release-docs 1(`docs/hslee/audit-cleanup`).
   제외 목록 대신 코드 대상 scope 허용 목록(`diff`·`worktree`·`branch`, 없음은 옛 손 마커로 인정)으로 바꿨다.
 - 변이 확인: `stripFenced` 제거 → `fence 안에 인용된 마커는 기록이 아니다` 실패(exit 1), 허용 목록을 task-docs 제외로 되돌림 →

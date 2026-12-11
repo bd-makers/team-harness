@@ -11,7 +11,7 @@
 
 
 ## 범위 (In / Out)
-- **In**: `src/commands/pr-check.mjs`(리뷰 기록 없음 안내 note), `src/commands/task.mjs` `parseIsoInstant`(문자열만 — 리뷰 P2), `src/commands/review.mjs` `stripFenced`(fence 규칙 공유 — 2차 P2), `tests/done-guard.test.mjs`, `tests/pr-check.test.mjs`,
+- **In**: `src/commands/pr-check.mjs`(리뷰 기록 없음 안내 note), `src/commands/task.mjs` `parseIsoInstant`(문자열만 — 리뷰 P2), `src/md-fence.mjs`(fence 규칙 공유)·`src/commands/review.mjs`·`parseReviewMarkers`(fence 밖만 — 2차 P2, done 가드 포함), `docs/harness-overview.html`(생성물), `tests/done-guard.test.mjs`, `tests/pr-check.test.mjs`,
   `commands/harness-ship.md`(리뷰 확인 단계·보고 줄), `skills/harness-ship/SKILL.md`(Codex 미러 한 줄), `tests/ship-command.test.mjs`(pin), `README.md`·`docs/harness-cycle.md`(같은 사실의 다른 자리).
 - **Out**: 차단(exit 1)으로 만들기 — D11 위반이고 사용자가 무시하고 ship할 수 있어야 한다.
   리뷰 품질·신선도(tip이 HEAD인지) 판정 — 기존 done 가드와 같이 "실행됐다는 사실"만 본다.
