@@ -8,11 +8,11 @@
 ## 단계
 - [x] [사람] spec 검토 승인 — Peter (2026-12-11)
 - [x] spec/plan 다이어그램 작성 → docs/Peter/gate-commit-baseline/gate-commit-baseline-diagram.html
-- [ ] 실패 테스트 먼저 — `tests/gate-command.test.mjs` S1–S6, `tests/presets.test.mjs` S7 (spec Done evidence의 테스트 이름 그대로)
-- [ ] `commandOptions` 읽기·형태 검증(설정 오류) — `src/commands/gate.mjs`
-- [ ] `changed` 건너뛰기 — `changedFiles()` 재사용, `gate format`과 같은 glob 관례, 객체 모양은 `selectByChange` 뒤에 적용
-- [ ] `baseline` 판정 — 출력 캡처(`maxBuffer` 명시), `match` 필터·`normalize`·다중집합 차이, 판정 표 5행, 신규 줄만 출력, systemMessage 요약
-- [ ] `gate baseline` 동사 — 기록·증감 출력·귀속 불가 거부, usage 문자열
+- [x] 실패 테스트 먼저 — `tests/gate-command.test.mjs` S1–S6, `tests/presets.test.mjs` S7 (spec Done evidence의 테스트 이름 그대로)
+- [x] `commandOptions` 읽기·형태 검증(설정 오류) — `src/commands/gate.mjs`
+- [x] `changed` 건너뛰기 — `changedFiles()` 재사용, `gate format`과 같은 glob 관례, 객체 모양은 `selectByChange` 뒤에 적용
+- [x] `baseline` 판정 — 출력 캡처(`maxBuffer` 명시), `match` 필터·`normalize`·다중집합 차이, 판정 표 5행, 신규 줄만 출력, systemMessage 요약
+- [x] `gate baseline` 동사 — 기록·증감 출력·귀속 불가 거부, usage 문자열
 - [ ] 프리셋 → 제안 — `templates/presets/node.json` tsc 항목, `evaluate`/`buildProposal`(단일 모양)·`applyProposal`·`describeProposal`, `gate suggest` 덮어쓰기 경고에 기존 키
 - [ ] 문서 — `CHANGELOG.md` Unreleased(minor, 소비자 영향·`gate baseline` 사용법·기준선 증가는 리뷰 대상), `docs/harness-cycle.md` S5 행
 - [ ] 검증 — `mise exec node@24.22.1 -- npm test`, `node bin/harness-team.mjs doctor`, scratchpad e2e(yarn 머리말 + tsc 형식 가짜 명령으로 baseline → 통과 → 1줄 추가 → 차단)를 명령·출력으로 artifact에 남김
