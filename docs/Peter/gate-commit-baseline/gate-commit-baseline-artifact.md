@@ -191,4 +191,12 @@ P1·P2는 없고 P3 다섯 건을 코드와 재현으로 대조했습니다. 재
 
 이 명령은 review-only라 여기서는 고치지 않았습니다. 2·3·1·5의 수정은 사용자 지시가 있을 때 진행합니다.
 
+**조치 (2026-12-11, 사용자 지시 "4건 고쳐 줘")** — 4는 권장대로 고치지 않았습니다.
+- 2: `runCaptured`가 stdout과 stderr를 `'\n'`으로 이어 붙입니다. 테스트 `commandOptions 리뷰 P3-2: 개행 없이 끝난 stdout의 마지막 줄과 stderr 첫 줄을 합치지 않는다`를 추가했습니다.
+- 3: `gateBaseline`이 기존 기준선 파일을 모두 읽은 뒤에 씁니다. 읽기에 실패하면 `(아무것도 기록하지 않았습니다)`로 끝납니다. 테스트 `commandOptions 리뷰 P3-3: gate baseline은 기존 기준선을 하나라도 못 읽으면 어느 파일도 쓰지 않는다`를 추가했습니다.
+- 1·5: CHANGELOG의 알려진 한계에 "진단 줄 없는 다른 실패는 가려진다(명령을 나누라)"를, 소비자 영향에 새로 제안받는 저장소(`init`·`migrate`)의 기본 동작을 적었습니다.
+- 확인: 새 테스트 2개는 수정 전 `gate.mjs`에서 `ℹ pass 32` / `ℹ fail 2`(이 2개만 실패)였고, 수정 후 `ℹ pass 34` / `ℹ fail 0`입니다.
+  `npm test` → `ℹ tests 1499` / `ℹ pass 1498` / `ℹ fail 0` / `ℹ skipped 1`, perf `ℹ pass 1`, exit 0. `doctor` → `All checks passed (plugin-dev mode).` exit 0.
+  `release --dry-run` exit 0. `scenario check` → `scenario: pass (7 checked)`.
+
 ## Learnings

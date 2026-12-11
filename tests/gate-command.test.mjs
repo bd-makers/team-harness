@@ -615,3 +615,27 @@ test('gate suggest --yes: tsc 제안의 commandOptions를 기록하고 게이트
     assert.equal(c.exitCode, undefined, c.errs);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('commandOptions 리뷰 P3-2: 개행 없이 끝난 stdout의 마지막 줄과 stderr 첫 줄을 합치지 않는다', async () => {
+  const dir = await fakeFixture({ commit: ['node split.cjs'], options: { 'node split.cjs': { baseline: BASELINE } }, baseline: [KEYS[0]] });
+  try {
+    // stdout은 기준선 안의 진단으로 개행 없이 끝나고, stderr 첫 줄은 진단이 아닌 꼬리말이다.
+    await writeFile(join(dir, 'split.cjs'), `process.stdout.write(${JSON.stringify(A1)});process.stderr.write('error Command failed.\\n');process.exit(2)`);
+    const r = await capture(() => gate(dir, ['commit']));
+    assert.equal(r.exitCode, undefined, r.errs);
+    assert.match(systemMessage(r), /기준선 통과 1줄/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('commandOptions 리뷰 P3-3: gate baseline은 기존 기준선을 하나라도 못 읽으면 어느 파일도 쓰지 않는다', async () => {
+  const other = '.harness/baselines/other.txt';
+  const opts = { [FAKE]: { baseline: BASELINE }, 'node fake.cjs # 2': { baseline: { ...BASELINE, file: other } } };
+  const dir = await fakeFixture({ baseline: ['old'], commit: [FAKE, 'node fake.cjs # 2'], options: opts });
+  try {
+    await mkdir(join(dir, other));   // 디렉터리라 읽기가 EISDIR로 실패한다
+    const r = await capture(() => gate(dir, ['baseline']));
+    assert.equal(r.exitCode, 1);
+    assert.match(r.errs, /other\.txt 을 읽지 못했습니다 — EISDIR \(아무것도 기록하지 않았습니다\)/);
+    assert.equal(await readFile(join(dir, BASELINE.file), 'utf8'), 'old\n', '앞 파일도 그대로다');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

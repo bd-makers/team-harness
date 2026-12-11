@@ -148,9 +148,13 @@ async function gateBaseline(ctx) {
     }
     results.push({ file: options[cmd].baseline.file, keys: r.diagnostics.map(d => d.key).sort() });
   }
-  for (const { file, keys } of results) {
+  // Every existing file is read before any is written, so an unreadable one stops the run with nothing changed.
+  for (const res of results) {
+    try { res.before = await readBaseline(ctx.targetDir, res.file) ?? []; }
+    catch (e) { return fail(`${res.file} 을 읽지 못했습니다 — ${e.code ?? e.message} (아무것도 기록하지 않았습니다)`); }
+  }
+  for (const { file, keys, before } of results) {
     try {
-      const before = await readBaseline(ctx.targetDir, file) ?? [];
       const { added, gone } = multisetDiff(keys, before);
       const abs = join(ctx.targetDir, file);
       await mkdir(dirname(abs), { recursive: true });
@@ -217,7 +221,8 @@ function readCommandOptions(gates) {
 // banners with machine paths and timings, continuation lines — is never compared.
 function runCaptured(dir, cmd, { match, normalize: rules }) {
   const r = spawnSync('/bin/sh', ['-c', cmd], { cwd: dir, encoding: 'utf8', maxBuffer: MAX_OUTPUT, stdio: ['ignore', 'pipe', 'pipe'] });
-  const lines = `${r.stdout ?? ''}${r.stderr ?? ''}`.split(/\r?\n/).filter(l => l.length > 0);
+  // Joined on a newline: a stdout that ends mid-line must not fuse its last line with stderr's first.
+  const lines = `${r.stdout ?? ''}\n${r.stderr ?? ''}`.split(/\r?\n/).filter(l => l.length > 0);
   const diagnostics = lines
     .filter(raw => match.some(re => re.test(raw)))
     .map(raw => ({ raw, key: rules.reduce((k, [re, to]) => k.replace(re, to), raw) }))

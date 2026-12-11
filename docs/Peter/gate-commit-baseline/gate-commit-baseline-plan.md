@@ -16,7 +16,7 @@
 - [x] 프리셋 → 제안 — `templates/presets/node.json` tsc 항목, `evaluate`/`buildProposal`(단일 모양)·`applyProposal`·`describeProposal`, `gate suggest` 덮어쓰기 경고에 기존 키
 - [x] 문서 — `CHANGELOG.md` Unreleased(minor, 소비자 영향·`gate baseline` 사용법·기준선 증가는 리뷰 대상), `docs/harness-cycle.md` S5 행
 - [x] 검증 — `mise exec node@24.22.1 -- npm test`, `node bin/harness-team.mjs doctor`, scratchpad e2e(yarn 머리말 + tsc 형식 가짜 명령으로 baseline → 통과 → 1줄 추가 → 차단)를 명령·출력으로 artifact에 남김
-- [ ] 리뷰 — `harness-team review codex`(D2), 결과를 artifact `## Reviews`에 기록
+- [x] 리뷰 — `harness-team review codex`(D2), 결과를 artifact `## Reviews`에 기록 — 이 PC에 codex CLI가 없어 사용자 지정으로 claude 엔진 리뷰(2026-12-11), P3 4건 반영
 - [ ] ship 완료
 
 ## Ontology 변경 로그
