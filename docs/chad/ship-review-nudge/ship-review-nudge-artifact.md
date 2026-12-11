@@ -70,6 +70,21 @@ $ npm run docs:check
 harness overview 생성 상태가 최신입니다.
 ```
 
+### 최종 검증 (shipcheck S1 조치 후)
+`npm test > /tmp/full8.log 2>&1` → exit 0, `grep -E "^ℹ (tests|pass|fail|skipped)" /tmp/full8.log` 원문:
+```
+ℹ tests 1491
+ℹ pass 1490
+ℹ fail 0
+ℹ skipped 1
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+ℹ skipped 0
+$ npm run docs:check
+harness overview 생성 상태가 최신입니다.
+```
+
 ### 남은 리스크
 - 리뷰 "품질"·신선도(tip이 HEAD인지)는 보지 않는다 — 실행 사실만 본다(done 가드와 같은 한계).
 - 손으로 쓴 artifact 마커도 기록으로 센다 — 안내 목적이라 `review: required`와 같은 관대한 기준을 택했다.
@@ -187,7 +202,17 @@ harness overview 생성 상태가 최신입니다.
 판별·조치 (2026-12-11, shipcheck):
 - **S1 BLOCKER — 진짜 결함, ship에서는 보고만(문서만 고친다는 ship 계약).** `node -e` 재현: 같은 입력이 LF `["real"]`, CRLF
   `["quoted","real"]`(여는 정규식이 `\r`을 못 넘김), 목록 안 인용 fence `- > ```` `["quoted"]`(실제 마커 숨김).
-  저장소 artifact 중 CRLF는 0개(`git ls-files --eol`)지만 Windows `autocrlf` 작업 트리를 읽는 done 가드는 닿는다. 수정은 사용자 지시 대기.
+  저장소 artifact 중 CRLF는 0개(`git ls-files --eol`)지만 Windows `autocrlf` 작업 트리를 읽는 done 가드는 닿는다.
+  → 사용자 지시("S1 고치고 shipcheck 다시")로 고침: `fencedLines`가 줄 끝 CR을 떼고 보고, 여는 줄 접두는 목록·인용이 섞여 겹쳐도 된다.
+  테스트: 6개 edge(list·ordered·quote·inline·listQuote·quoteList)를 LF·CRLF 둘 다 단언. 변이 확인: CR 제거를 빼면, 접두를 단일
+  목록으로 되돌리면 각각 done-guard 테스트 실패(exit 1), 복원 후 통과. 소급 재측정(`parseReviewMarkers` vs 원시 마커):
+  ```
+  {"all":272,"kept":268}
+  sim-sc6-retired-phrases raw=3 kept=2
+  ledger-only-pr-check raw=2 kept=1
+  brief-diagram-svg-embed raw=3 kept=2
+  adopt-reviews-closed raw=2 kept=1
+  ```
 - **S2 na — 문서 보강.** 사람 승인 단계의 근거: 2026-12-11 세션에서 사용자가 AskUserQuestion "spec 승인" 질문에 "승인"으로 답했다.
 - **S5 BLOCKER — 맞음, 고침.** 최종 `npm test` 기록을 재편집 요약에서 러너 출력 원문 줄(`grep -E "^ℹ "`)로 바꿨다.
 
