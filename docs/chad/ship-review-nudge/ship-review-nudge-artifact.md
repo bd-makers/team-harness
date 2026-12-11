@@ -346,6 +346,31 @@ harness overview 생성 상태가 최신입니다.
   달랐다. 코드가 기존 동작(절 무관 전체 스캔)이므로 ship 명령 문구를 "artifact(절 무관)"로 맞췄다.
 - S2 na — 사람 승인은 세션 응답이라 저장소만으로 확인할 수 없다. S3·S4·S5 pass.
 
+### 2026-12-11T10:41:14.456Z — codex-shipcheck (harness-team review)
+
+- engine: codex · model: default · scope: diff · base: refs/remotes/origin/main · mergeBase: 0df686c24d64da5309006a9993b49346de013b76 · tip: 705865de3a0fdcf6a73a3fd20b00868e9171874f · exit 0 · 3721 B
+
+```text
+`refs/remotes/origin/main` 대비 `705865de`의 변경 파일 15개를 읽기 전용으로 검토했습니다. `git status`에서 작업 트리는 깨끗했고, 파일을 변경하지 않았습니다.
+
+| ID | 항목 | 심각도 | 판정 | 근거 |
+|---|---|---|---|---|
+| S1 | Spec 요구사항과 diff 일치 | BLOCKER | **pass** | Ship의 `artifact(절 무관)의 harness:review 마커`가 `pr-check`의 `parseReviewMarkers(artifact ?? '')`와 일치합니다. `## 결과`에만 유효 마커가 있는 입력에서도 `pr-check`가 리뷰 권장을 생략하는 것을 확인했습니다. 리뷰 기록이 없을 때의 `notes.push('권장: 코드 리뷰 기록 없음 …')`과 ship의 `코드 리뷰: 미실행 (사용자 선택)`도 diff에 있습니다. 들여 연 fence 처리는 spec에 명시된 의도한 한계입니다. [Ship 명령](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/commands/harness-ship.md:49) · [pr-check](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/src/commands/pr-check.mjs:92) · [Spec](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/chad/ship-review-nudge/ship-review-nudge-spec.md:50) |
+| S2 | Plan 완료 항목의 변경·커밋 근거 | MAJOR | **na** | 1·2의 `권장: 코드 리뷰 기록 없음`과 `리뷰 확인`은 `52e9704a`, 3의 `최종 검증`은 artifact, 3a의 `REVIEW_MARKER_LINE_RE`는 `62e05710`에서 확인했습니다. `[사람] spec 검토 승인`의 `AskUserQuestion 응답 "승인"`은 plan에 기록돼 있으며, 원 세션 응답은 독립적으로 확인할 수 없었습니다. [Plan](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/chad/ship-review-nudge/ship-review-nudge-plan.md:7) · [Artifact](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/chad/ship-review-nudge/ship-review-nudge-artifact.md:103) |
+| S3 | 변경 범위 준수 | MAJOR | **pass** | 제품·테스트·공용 문서 변경 10개는 spec의 `In` 목록과 일치합니다. 나머지 5개는 이 task의 spec·plan·artifact·handoff·리뷰 메타데이터입니다. [Spec 범위](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/chad/ship-review-nudge/ship-review-nudge-spec.md:13) |
+| S4 | 리뷰 결과와 마커 기록 | MAJOR | **pass** | `## Reviews`의 리뷰 결과와 `<!-- harness:review … -->` 마커 7건을 `meta.reviews`와 대조해 `kind`, `scope`, `tip`, `at`이 모두 일치함을 확인했습니다. 결과가 생성되지 않은 두 시도는 `서버 연결 실패로 두 번 exit 1`로 기록돼 있습니다. [Reviews](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/chad/ship-review-nudge/ship-review-nudge-artifact.md:127) · [메타데이터](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/chad/ship-review-nudge/ship-review-nudge-meta.json:11) |
+| S5 | 검증 명령과 실제 출력 인용 | BLOCKER | **pass** | `npm test > /tmp/full10.log 2>&1`에 붙인 `ℹ tests 1491`, `ℹ pass 1490`, `ℹ fail 0` 등 8줄이 원본 로그와 일치했습니다. 문서 검사도 `harness overview 생성 상태가 최신입니다.`를 출력했습니다. [Artifact 최종 검증](/Users/chadonpro/.paseo/worktrees/3ea7bcvs/relaxed-giraffe/docs/chad/ship-review-nudge/ship-review-nudge-artifact.md:103) |
+
+`git diff --check`, `pr-check`, 문서 생성 상태 검사가 모두 종료 코드 `0`이었고, ship 테스트 7건과 마커·메타 파서 테스트 4건이 통과했습니다. 전체 `npm test`는 기존 로그와 대조했습니다.
+
+**최종 판정 — 정합 검증 통과. `fail` 없음.** 직전 S1의 마커 검색 범위 불일치는 해소됐습니다. S2는 사람 승인 원본을 확인할 수 없어 `na`입니다.
+```
+
+<!-- harness:review kind=codex-shipcheck scope=diff tip=705865de3a0fdcf6a73a3fd20b00868e9171874f at=2026-12-11T10:41:14.456Z -->
+
+판별·조치 (2026-12-11, shipcheck 5차 — codex): **통과, fail 없음.** S1·S3·S4·S5 pass. S2 na — 사람 승인은 세션 응답이라 저장소만으로
+확인할 수 없다(조치 없음).
+
 ## Learnings
 
 - 리뷰 발견을 오탐으로 닫기 전에 반례 입력 공간을 넓혀 본다 — JS 강제 변환 결함은 `{}`가 아니라 `toString`을 가린 객체에서 난다.
