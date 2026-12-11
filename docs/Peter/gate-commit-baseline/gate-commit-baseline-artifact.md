@@ -5,6 +5,7 @@
 ## 결과
 
 - 다이어그램: docs/Peter/gate-commit-baseline/gate-commit-baseline-diagram.html 생성 (2026-12-11)
+- 다이어그램 갱신(ship, 2026-12-11, 사용자 선택 "그 문장만 고침"): 구현 중 결정에 맞춰 "기준선 파일이 없으면 빈 기준선으로 보아 오늘처럼 막습니다"를 "baseline 선언이 없는 명령과 똑같이 판정합니다"로 고쳤습니다. 그림 구조는 그대로입니다.
 - spec 검토 승인(2026-12-11): Peter가 "APTS-1491 개발 진행하자"로 구현 착수를 지시해 plan 첫 단계 `[사람] spec 검토 승인`의 근거로 삼습니다. 같은 날 Jira APTS-1491을 "할 일"에서 "업무진행"으로 옮겼습니다.
 
 - 구현(2026-12-11): `gates.json` 최상위 선택 키 `commandOptions`(명령 문자열 → `{ changed?, baseline? }`), 새 동사 `harness-team gate baseline`,

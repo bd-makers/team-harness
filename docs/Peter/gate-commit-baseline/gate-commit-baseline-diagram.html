@@ -32,7 +32,7 @@
     <p class="eyebrow">gate-commit-baseline · Flowchart</p>
     <h1>커밋 게이트는 새로 생긴 실패만 막는다</h1>
     <p class="sub"><code>harness-team gate commit</code>이 <code>.harness/gates.json</code>의 commit 명령 하나를 판정하는 흐름입니다(B+D 설계).
-      <code>commandOptions</code>가 없는 명령은 오늘과 같이 exit 코드로만 판정합니다. 기준선 파일이 없으면 빈 기준선으로 보아 오늘처럼 막습니다.</p>
+      <code>commandOptions</code>가 없는 명령은 오늘과 같이 exit 코드로만 판정합니다. 기준선 파일이 없으면 baseline 선언이 없는 명령과 똑같이(출력 전체를 흘리고 exit 코드로) 판정합니다.</p>
 
     <div class="diagram-container">
       <svg viewBox="0 0 1000 768" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="gate-commit-baseline-diagram-title gate-commit-baseline-diagram-desc">
