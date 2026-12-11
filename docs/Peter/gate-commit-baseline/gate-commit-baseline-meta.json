@@ -8,5 +8,18 @@
   "closedAt": null,
   "forcedAt": null,
   "forcedIssues": null,
-  "reviews": []
+  "reviews": [
+    {
+      "kind": "claude",
+      "engine": "claude",
+      "model": null,
+      "scope": "diff",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "0df686c24d64da5309006a9993b49346de013b76",
+      "tip": "6006ade9532d2f33eb5fc6108e0d12ab5150bf8d",
+      "at": "2026-12-11T02:24:59.653Z",
+      "exitCode": 0,
+      "outputBytes": 3488
+    }
+  ]
 }

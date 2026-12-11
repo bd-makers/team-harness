@@ -136,5 +136,59 @@ $ harness-team gate commit
 *Codex 등 리뷰 실행 시 결과(요약·발견·조치)를 날짜와 함께 남긴다. 남기지 않은 리뷰는 "안 한 것"으로 간주.*
 *기계 판독용 마커를 함께 남긴다: `<!-- harness:review kind=codex scope=worktree tip=<sha|none> at=<ISO8601> -->`*
 
+### 2026-12-11T02:24:59.653Z — claude (harness-team review)
+
+- engine: claude · model: default · scope: diff · base: refs/remotes/origin/main · mergeBase: 0df686c24d64da5309006a9993b49346de013b76 · tip: 6006ade9532d2f33eb5fc6108e0d12ab5150bf8d · exit 0 · 3488 B
+
+```text
+I found no P1 (blocking) or P2 (should-fix) problems in this branch, compared against `origin/main`. Below are five P3 nits, none of which block merging. I read the code and checked brace-glob matching on Node 24, but I did not run `npm test`, because plan mode allows only read-only actions.
+
+**What I checked**
+- `src/commands/gate.mjs`: the new `commandOptions` reading (`changed` glob, `baseline`), the `gate commit` baseline comparison, and the new `gate baseline` verb.
+- `src/presets.mjs`: `evaluate`, `buildProposal`, `applyProposal` and `describeProposal`.
+- `templates/presets/node.json`, `src/cli-args.mjs`, CHANGELOG, harness-cycle, and the 10 new tests.
+- How `init` and `migrate` use `applyProposal`.
+
+**Correct as written**
+- The comparison counts copies of each line, so one more copy of a known error is treated as new. An empty baseline file (`[]`) still turns comparison on.
+- A failure with no matching lines, a signal, `ENOBUFS` or exit 127 still blocks the commit.
+- Commands without options, or without a baseline file, run with streamed output exactly as before.
+- When the change set can't be computed (no HEAD, or git unavailable), the command runs.
+- `normalize` patterns use the `g` flag and `match` patterns don't, so `.test()` has no carried-over state.
+- Baseline file paths are normalized; absolute paths and `..` are rejected, and two commands can't share a file.
+- `commandOptions` is outside the fingerprint, so doctor's drift check doesn't change.
+- `init` and `migrate` only write when `gates.json` doesn't exist, so existing installs keep their behavior, as the CHANGELOG says.
+- `matchesGlob` expands braces (`*.{ts,tsx,json}`), which I confirmed on Node v24.22.1 (engines `>=24`).
+- The tests cover cases S1–S7, the workspace (map) shape, and the suggest overwrite path.
+
+**P3 (nits)**
+1. `src/commands/gate.mjs:127-138` — A non-zero exit passes if every matching line is already in the baseline. A second failure that prints no matching line is then hidden, for example a plugin crash alongside known lint errors. This is low risk for the tsc preset, but for hand-written baselines on other tools it would help to document it next to the "pretty: true" limitation.
+2. `src/commands/gate.mjs:262` — stdout and stderr are joined without a separator. If stdout doesn't end in a newline, its last line merges with stderr's first line and can miss `match` or produce a key that differs from the baseline. Joining with `'\n'` would avoid this.
+3. `src/commands/gate.mjs:193-202` — `gate baseline` writes its files one after another. If a later write fails, the earlier files are already overwritten, so the "nothing is written" promise covers run failures but not write failures. A rare case.
+4. `src/commands/gate.mjs:234-236` — The repo-boundary check on the baseline path is text-only. A symlinked directory inside the repo could send `gate baseline` writes outside it. Low impact, since a person runs this locally from a team-reviewed config.
+5. `templates/presets/node.json:430-437` — New installs (`init --yes`, or `migrate` with no `gates.json`) now get the `changed` glob, so tsc is skipped when no listed file type changed. This only loosens the gate and the proposal text shows it, but the CHANGELOG's "consumer impact" note only describes existing installs.
+
+**Verdict:** Approve. The design keeps its promise not to be stricter than before, and the edge cases and tests are handled carefully. The nits can be fixed now or later.
+```
+
+<!-- harness:review kind=claude scope=diff tip=6006ade9532d2f33eb5fc6108e0d12ab5150bf8d at=2026-12-11T02:24:59.653Z -->
+
+**판별 (작성 세션, 2026-12-11)** — 엔진은 사용자가 claude로 지정했습니다(이 PC에 codex CLI가 없어 D2 codex 리뷰를 대신합니다. claude 엔진은 컨텍스트만 분리하고 vendor는 분리하지 않습니다).
+P1·P2는 없고 P3 다섯 건을 코드와 재현으로 대조했습니다. 재현은 scratchpad의 가짜 명령으로 했습니다.
+
+1. **사실, 다만 spec이 받아들인 동작입니다.** `process.stdout.write('E1: known\n'); process.stderr.write('Plugin crashed!\n'); exit 2`를
+   기준선 `E1: known`과 돌리면 통과합니다(`기준선 통과 1줄`). spec 판정 표의 "≠0 · 진단 ≥1 · 신규 0 → 통과" 행 그대로이고, 진단 줄이 아닌 실패는
+   기준선으로 귀속할 수 없다는 한계입니다. 결함이 아니라 문서 누락으로 봅니다. 조치 제안: CHANGELOG의 알려진 한계에 한 줄 추가합니다.
+2. **진짜 결함입니다.** `runCaptured`가 `${stdout}${stderr}`로 이어 붙여, stdout이 개행 없이 끝나면 두 줄이 합쳐집니다. 재현:
+   stdout `E1: known`(개행 없음) + stderr `E2: new` → 차단 출력이 `E1: knownE2: new` 한 줄로 나왔습니다. 합쳐진 줄은 기준선과 달라 막는 쪽(더 엄격)으로만 틀리고,
+   잘못 통과시키지는 않습니다. 하지만 기준선 안의 줄을 신규로 오판해 커밋을 막을 수 있습니다. 조치 제안: `'\n'`으로 이어 붙이고 테스트를 하나 추가합니다.
+3. **사실입니다(드묾).** `gateBaseline`이 기존 기준선 읽기와 쓰기를 파일마다 번갈아 해서, 두 번째 파일에서 읽기나 쓰기가 실패하면 첫 파일은 이미 바뀌어 있습니다.
+   조치 제안: 모든 기존 파일을 먼저 읽은 뒤 쓰도록 순서를 바꿉니다. 쓰기 자체의 중간 실패는 디스크·권한 문제라 남깁니다.
+4. **사실이지만 고치지 않길 권합니다.** `baseline.file` 경계 검사는 문자열만 봅니다. 저장소 안 심볼릭 링크 디렉터리를 거치면 `gate baseline`이 밖에 쓸 수 있습니다.
+   팀이 리뷰한 `gates.json`을 사람이 로컬에서 실행하는 명령이고, `.harness/gates.json`·npm scripts와 같은 신뢰 수준이라 영향이 작습니다.
+5. **사실입니다(문서).** 새 설치(`init --yes`, `gates.json`이 없는 `migrate`)는 제안에 `changed`가 실려 TS와 무관한 커밋에서 tsc를 건너뜁니다.
+   완화일 뿐이고 제안 화면에도 보이지만, CHANGELOG의 소비자 영향 문단은 기존 설치만 말합니다. 조치 제안: 새 설치 한 문장을 추가합니다.
+
+이 명령은 review-only라 여기서는 고치지 않았습니다. 2·3·1·5의 수정은 사용자 지시가 있을 때 진행합니다.
 
 ## Learnings
