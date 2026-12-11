@@ -10,7 +10,7 @@
 // - 내용은 작업 트리가 아니라 rev 의 git 객체에서 읽는다. push·CI 가 보는 것은 커밋이다.
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { resolveScope, stripFenced } from './review.mjs';
+import { resolveScope } from './review.mjs';
 import {
   taskSpecTemplate, taskPlanTemplate, taskArtifactTemplate, repoPrefix, reviewGateStep, collectDoneIssues,
   parseReviewMarkers, parseMetaReviews, evidenceWindowStart,
@@ -93,8 +93,7 @@ async function hasCodeReview(targetDir, rev, { user, task }, artifact) {
   let meta = null;
   try { meta = JSON.parse(await showAt(targetDir, rev, taskFileRel(user, task, 'meta.json'))); } catch { /* 없음·깨짐 */ }
   const { at: windowStart } = evidenceWindowStart(meta);
-  // 리뷰 블록의 fence 안(엔진 출력)에 인용된 마커는 기록이 아니다.
-  const records = [...parseReviewMarkers(stripFenced(artifact ?? '')), ...parseMetaReviews(meta && meta.reviews)];
+  const records = [...parseReviewMarkers(artifact ?? ''), ...parseMetaReviews(meta && meta.reviews)];
   return records.some(r => (windowStart === null || r.at >= windowStart) && isCodeReview(r));
 }
 

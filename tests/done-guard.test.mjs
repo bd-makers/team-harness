@@ -639,6 +639,18 @@ test('parseReviewMarkers: 유효 마커 파싱, 깨진 마커는 무시', () => 
   assert.equal(markers[1].scope, null);
 });
 
+// 리뷰 블록 안 엔진 출력이 인용한 마커는 기록이 아니다 — fence 밖만 센다 (codex 2차 P2, ship-review-nudge).
+test('parseReviewMarkers: 코드 fence 안(``` · ~~~ · 더 긴 fence)에 인용된 마커는 무시한다', () => {
+  const m = kind => `<!-- harness:review kind=${kind} scope=diff tip=abc at=2026-12-11T00:00:00Z -->`;
+  const artifact = [
+    '```text', `S4 pass — ${m('quoted-backtick')}`, '```',
+    '~~~', m('quoted-tilde'), '~~~',
+    '````text', '```', m('quoted-nested'), '```', '````',
+    m('real'),
+  ].join('\n');
+  assert.deepEqual(parseReviewMarkers(artifact).map(x => x.kind), ['real']);
+});
+
 test('parseReviewMarkers: 비-ISO8601 at은 무시 — Date.parse의 관대한 파싱 차단 (codex 리뷰 P2)', () => {
   // '9999'는 Date.parse로는 유효한 미래 시각이라 영구히 신선한 가짜 증거가 된다
   const artifact = '<!-- harness:review kind=codex at=9999 -->';
@@ -1030,6 +1042,19 @@ test('review: required + task 기간 내 마커 → 통과', async () => {
     const { logs } = await runDoneCapture(dir);
     assert.ok(logs.some(l => l.startsWith('done:')), 'proceeds — fresh marker found');
     assert.ok(!logs.some(l => l.includes('리뷰 마커')), 'no review issue');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('review: required + fence 안에 인용된 마커뿐 → 차단 (codex 2차 P2)', async () => {
+  const spec = '# demo — Spec\n\n## Done evidence\n\n```json\n{ "version": 1, "review": "required", "tests": "skip" }\n```\n';
+  const marker = `<!-- harness:review kind=codex scope=worktree tip=none at=${new Date().toISOString()} -->`;
+  const { dir } = await makeEvidenceFixture({ spec, files: {
+    'docs/tester/demo/demo-artifact.md': taskArtifactTemplate('demo') + `\n- 실제 결과\n\n\`\`\`text\nS4 pass — ${marker}\n\`\`\`\n`,
+  } });
+  try {
+    const { logs, exitCode } = await runDoneCapture(dir);
+    assert.equal(exitCode, 1, 'blocks');
+    assert.ok(logs.some(l => l.includes('리뷰 마커가 artifact에 없음')), 'quoted marker is not evidence');
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 

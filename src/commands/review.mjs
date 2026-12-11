@@ -21,6 +21,7 @@ import { readTaskMeta, writeTaskMeta } from './summary.mjs';
 import { RUBRICS, findFramingTemplate } from './review-prompts.mjs';
 import { resolveDefaultRef } from './remote-task.mjs';
 import { taskFileRel, taskFilePath } from '../task-paths.mjs';
+import { fencedLines } from '../md-fence.mjs';
 import { buildEnvelope, buildErrorPacket, emitObservation, renderErrorPacket } from '../observation.mjs';
 import { ENGINES, REVIEWERS_REL, modelIssue, loadReviewersConfig, findProfile } from '../reviewers-config.mjs';
 
@@ -145,30 +146,6 @@ export function renderReviewBlock({ kind, engine, model, scope, base, mergeBase,
 // `runRetro` 가 EOF 에 붙이는 `## Learnings (<date>)` 절도 헤딩이므로 **첫 번째** 헤딩 앞에만 넣는다.
 export function insertReviewBlock(artifact, block) {
   return insertBeforeHeading(artifact, block, /^## Learnings\b/);
-}
-
-// 줄마다 fence(여닫는 줄 포함) 안인가. 닫는 fence 는 같은 문자로, 연 길이 이상이어야 한다 (CommonMark).
-function fencedLines(lines) {
-  const mask = [];
-  let fence = null;
-  for (const line of lines) {
-    const open = line.match(/^\s{0,3}(`{3,}|~{3,})/);
-    if (fence) {
-      if (open && open[1][0] === fence[0] && open[1].length >= fence.length && !line.slice(open[0].length).trim()) fence = null;
-      mask.push(true);
-      continue;
-    }
-    if (open) fence = open[1];
-    mask.push(Boolean(open));
-  }
-  return mask;
-}
-
-// fence 밖 줄만 남긴다 — 리뷰 블록 안에 인용된 마커(엔진 출력)를 실제 기록으로 세지 않게 한다(pr-check, codex 2차 리뷰 P2).
-export function stripFenced(text) {
-  const lines = text.split('\n');
-  const inFence = fencedLines(lines);
-  return lines.filter((_, i) => !inFence[i]).join('\n');
 }
 
 // fence 밖 첫 `pattern` 헤딩 앞에 block 을 넣는다. 헤딩이 없으면 EOF. `diagram record` 가 `## Reviews`

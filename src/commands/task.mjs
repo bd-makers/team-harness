@@ -12,6 +12,7 @@ import { planHasOpenBoxes, closureFromContent, gitAt } from '../task-closure.mjs
 import { findCommand } from '../cli-args.mjs';
 import { userNameError } from '../user-config.mjs';
 import { REVIEWERS_REL, loadReviewersConfig, findProfile } from '../reviewers-config.mjs';
+import { stripFenced } from '../md-fence.mjs';
 import {
   taskDirRel, taskFileRel, userHandoffRel, USER_HANDOFF_IGNORE, taskLabel, docsPath, taskDirPath, taskFilePath, userHandoffPath, listTaskRefs, SUMMARY_REL,
 } from '../task-paths.mjs';
@@ -952,6 +953,8 @@ function parseIsoInstant(value) {
 
 // artifact에 남는 리뷰 마커: <!-- harness:review kind=codex scope=worktree tip=<sha> at=<ISO> -->
 // 섹션 파싱은 취약하므로 파일 전체를 스캔한다. 형식이 깨진 마커는 없는 것과 같이 취급한다.
+// 단 코드 fence 안은 건너뛴다 — 리뷰 블록 안 엔진 출력(shipcheck S4 근거 등)이 인용한 마커가 실제 기록으로 세지던
+// 누수다(codex 리뷰 2차 P2, ship-review-nudge). CLI 는 마커를 fence 를 닫은 뒤에 쓴다.
 const REVIEW_MARKER_RE = /<!--\s*harness:review\s+([^>]*?)-->/g;
 
 // verify 증거로 인정되는 검증 프레이밍 kind 접미사. 열거의 정본은 commands/harness-review.md
@@ -1041,7 +1044,7 @@ export function parseMetaReviews(reviews) {
 
 export function parseReviewMarkers(artifact) {
   const markers = [];
-  for (const match of artifact.matchAll(REVIEW_MARKER_RE)) {
+  for (const match of stripFenced(artifact).matchAll(REVIEW_MARKER_RE)) {
     const attrs = {};
     for (const kv of match[1].matchAll(/([a-z][a-z0-9-]*)=("[^"]*"|\S+)/gi)) {
       attrs[kv[1].toLowerCase()] = kv[2].replace(/^"|"$/g, '');
