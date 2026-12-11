@@ -35,7 +35,7 @@
 
 - **In**: `gates.json` 최상위 선택 키 `commandOptions`(명령 문자열 → `{ changed?, baseline? }`)의 해석, 변경 glob에 따른 건너뛰기,
   기준선 비교 판정, 차단 시 신규 줄만 출력, 통과 systemMessage에 건너뜀·기준선 요약 — `src/commands/gate.mjs`.
-- **In**: 새 동사 `harness-team gate baseline` — 기준선이 선언된 명령을 실행해 정규화한 줄을 기준선 파일에 기록합니다. usage 문자열도 고칩니다 — `src/commands/gate.mjs`.
+- **In**: 새 동사 `harness-team gate baseline` — 기준선이 선언된 명령을 실행해 정규화한 줄을 기준선 파일에 기록합니다. usage 문자열도 고칩니다 — `src/commands/gate.mjs`, `--help` 표 `src/cli-args.mjs`.
 - **In**: 프리셋 항목의 `changed`·`baseline` 필드를 제안(`buildProposal`, **단일 모양만**)으로 옮기고, `applyProposal`·`describeProposal`이
   `commandOptions`를 쓰고 보여 줍니다. `gate suggest`의 덮어쓰기 경고에 기존 `commandOptions`도 표시합니다 — `src/presets.mjs`, `src/commands/gate.mjs`.
 - **In**: node 프리셋 tsc 항목에 `changed`·`baseline` 기본값을 추가합니다 — `templates/presets/node.json`.
@@ -165,8 +165,9 @@
 1. **`changed`**: 기존 `changedFiles()`(HEAD 대비 스테이징·작업 트리·untracked)를 재사용합니다. 결과가 `null`(HEAD 없음·git 불가)이면 실행합니다.
    목록이 있고 어느 파일도 glob에 맞지 않으면 그 명령을 **건너뜁니다**. 객체(workspace) 모양에서는 `selectByChange`가 고른 뒤에 적용합니다.
 2. **`baseline` 없음**: 오늘과 같습니다(출력은 stderr로 흘리고 exit로 판정).
-3. **`baseline` 있음**: 출력을 파이프로 받습니다(`maxBuffer`를 명시적으로 넉넉하게 — 기본 1 MiB, 실측 463 KB). `match`에 맞는 줄을 고르고 `normalize`를 적용한 뒤
-   기준선 파일(없으면 빈 기준선 + "기준선 파일 없음" 안내)과 다중집합 차이를 냅니다.
+3. **`baseline` 있음**: 기준선 파일이 없으면 2와 같습니다(제약 "바이트 단위로 같다"를 따르며, 안내 줄도 내지 않습니다 — 구현 중 결정, artifact 참조).
+   파일이 있으면 출력을 파이프로 받습니다(`maxBuffer`를 명시적으로 넉넉하게 — 기본 1 MiB, 실측 463 KB). `match`에 맞는 줄을 고르고 `normalize`를 적용한 뒤
+   기준선 파일과 다중집합 차이를 냅니다. 신호로 끝났거나 출력이 잘렸으면(`maxBuffer` 초과) 귀속 불가로 막습니다.
 
 | exit | `match`에 맞는 줄 | 기준선에 없는 줄 | 판정 |
 |---|---|---|---|
