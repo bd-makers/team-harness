@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>gate-commit-baseline — 커밋 게이트 판정 흐름</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Geist', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+      background: #f5f5f5; color: #2d3142; padding: 3rem 2rem;
+    }
+    .frame { max-width: 1000px; width: 100%; min-width: 0; margin: 0 auto; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow {
+      font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.72rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase;
+      color: #4f5d75; margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-family: 'Instrument Serif', 'Noto Serif KR', 'AppleMyungjo', Georgia, serif;
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 400; line-height: 1.2; margin-bottom: 0.75rem;
+    }
+    p.sub { color: #4f5d75; font-size: 0.9rem; line-height: 1.6; margin-bottom: 1.5rem; max-width: 80ch; }
+    code { font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; }
+    svg { width: 100%; min-width: 1000px; display: block; }
+    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">gate-commit-baseline · Flowchart</p>
+    <h1>커밋 게이트는 새로 생긴 실패만 막는다</h1>
+    <p class="sub"><code>harness-team gate commit</code>이 <code>.harness/gates.json</code>의 commit 명령 하나를 판정하는 흐름입니다(B+D 설계).
+      <code>commandOptions</code>가 없는 명령은 오늘과 같이 exit 코드로만 판정합니다. 기준선 파일이 없으면 빈 기준선으로 보아 오늘처럼 막습니다.</p>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 768" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="gate-commit-baseline-diagram-title gate-commit-baseline-diagram-desc">
+        <title id="gate-commit-baseline-diagram-title">커밋 게이트 판정 흐름 — 변경 glob과 기준선</title>
+        <desc id="gate-commit-baseline-diagram-desc">commit 명령 하나가 변경 glob으로 건너뛰어지거나 실행된 뒤, exit 코드와 기준선 대비 신규 진단 줄에 따라 통과·차단·설정 오류로 판정되는 흐름.</desc>
+        <defs>
+          <style>
+            .nm { font-family: 'Geist', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif; font-size: 13px; font-weight: 600; fill: #2d3142; }
+            .sb { font-family: 'Geist', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif; font-size: 12px; fill: #4f5d75; }
+            .mo { font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #4f5d75; }
+            .lb { font-family: 'Geist Mono', 'Apple SD Gothic Neo', 'Noto Sans KR', ui-monospace, monospace; font-size: 12px; fill: #4f5d75; }
+            .lb.acc { fill: #bf4520; }
+            .co { font-family: 'Instrument Serif', 'Noto Serif KR', 'AppleMyungjo', Georgia, serif; font-size: 13px; font-style: italic; fill: #2d3142; }
+            .lg { font-family: 'Geist', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif; font-size: 12px; fill: #4f5d75; }
+            .lh { font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; letter-spacing: 0.18em; fill: #4f5d75; }
+          </style>
+          <pattern id="gcb-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="0.9" fill="rgba(45,49,66,0.10)"/>
+          </pattern>
+          <marker id="gcb-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="gcb-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+        <rect width="100%" height="100%" fill="url(#gcb-dots)" opacity="0.55"/>
+
+        <!-- ===== Arrows (behind nodes) ===== -->
+        <!-- entry caption → D1 -->
+        <line x1="500" y1="52" x2="500" y2="78" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#gcb-arrow)"/>
+        <!-- D1 → 건너뜀 -->
+        <line x1="600" y1="128" x2="718" y2="128" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#gcb-arrow)"/>
+        <!-- D1 → 실행 -->
+        <line x1="500" y1="176" x2="500" y2="214" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#gcb-arrow)"/>
+        <!-- 실행 → 설정 오류 -->
+        <line x1="420" y1="240" x2="290" y2="240" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#gcb-arrow)"/>
+        <!-- 실행 → 통과 (EXIT 0) -->
+        <path d="M 580 240 H 792 Q 800 240 800 248 V 494" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#gcb-arrow)"/>
+        <!-- 실행 → D2 -->
+        <line x1="500" y1="264" x2="500" y2="310" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#gcb-arrow)"/>
+        <!-- D2 → 차단 (미선언) -->
+        <path d="M 400 360 H 208 Q 200 360 200 368 V 494" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#gcb-arrow)"/>
+        <!-- D2 → D3 (선언) -->
+        <line x1="500" y1="408" x2="500" y2="470" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#gcb-arrow)"/>
+        <!-- D3 → 차단 -->
+        <line x1="400" y1="520" x2="290" y2="520" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#gcb-arrow)"/>
+        <!-- D3 → 통과 (accent: 새 판정 경로) -->
+        <line x1="600" y1="520" x2="718" y2="520" stroke="#bf4520" stroke-width="1.4" marker-end="url(#gcb-arrow-accent)"/>
+        <!-- 기준선 파일 → D3 (읽기만, dashed) -->
+        <line x1="500" y1="616" x2="500" y2="570" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#gcb-arrow)"/>
+
+        <!-- ===== Arrow labels (opaque masks) ===== -->
+        <rect x="628" y="104" width="64" height="16" rx="2" fill="#f5f5f5"/>
+        <text x="660" y="116" class="lb" text-anchor="middle">변경 없음</text>
+
+        <rect x="508" y="188" width="92" height="16" rx="2" fill="#f5f5f5"/>
+        <text x="554" y="200" class="lb" text-anchor="middle">있음 · 미선언</text>
+
+        <rect x="320" y="216" width="68" height="16" rx="2" fill="#f5f5f5"/>
+        <text x="354" y="228" class="lb" text-anchor="middle">EXIT 127</text>
+
+        <rect x="658" y="216" width="56" height="16" rx="2" fill="#f5f5f5"/>
+        <text x="686" y="228" class="lb" text-anchor="middle">EXIT 0</text>
+
+        <rect x="508" y="280" width="68" height="16" rx="2" fill="#f5f5f5"/>
+        <text x="542" y="292" class="lb" text-anchor="middle">EXIT ≠0</text>
+
+        <rect x="278" y="336" width="44" height="16" rx="2" fill="#f5f5f5"/>
+        <text x="300" y="348" class="lb" text-anchor="middle">미선언</text>
+
+        <rect x="508" y="432" width="32" height="16" rx="2" fill="#f5f5f5"/>
+        <text x="524" y="444" class="lb" text-anchor="middle">선언</text>
+
+        <rect x="300" y="496" width="88" height="16" rx="2" fill="#f5f5f5"/>
+        <text x="344" y="508" class="lb" text-anchor="middle">≥1 · 진단 0</text>
+
+        <rect x="630" y="496" width="60" height="16" rx="2" fill="#f5f5f5"/>
+        <text x="660" y="508" class="lb acc" text-anchor="middle">신규 0줄</text>
+
+        <rect x="508" y="584" width="44" height="16" rx="2" fill="#f5f5f5"/>
+        <text x="530" y="596" class="lb" text-anchor="middle">읽기만</text>
+
+        <!-- ===== Entry caption ===== -->
+        <text x="500" y="44" class="mo" text-anchor="middle">gates.json commit[i] · 예: yarn tsc --noEmit</text>
+
+        <!-- ===== Nodes ===== -->
+        <!-- D1: changed -->
+        <polygon points="500,80 600,128 500,176 400,128" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="500" y="124" class="nm" text-anchor="middle">changed에 맞는</text>
+        <text x="500" y="141" class="nm" text-anchor="middle">변경이 있나?</text>
+
+        <!-- 건너뜀 (end) -->
+        <rect x="720" y="104" width="160" height="48" rx="20" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="800" y="125" class="nm" text-anchor="middle">건너뜀</text>
+        <text x="800" y="142" class="sb" text-anchor="middle">실행 0회</text>
+
+        <!-- 실행 (step) -->
+        <rect x="420" y="216" width="160" height="48" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="500" y="237" class="nm" text-anchor="middle">명령 실행</text>
+        <text x="500" y="254" class="sb" text-anchor="middle">exit 코드로 분기</text>
+
+        <!-- 설정 오류 (end) -->
+        <rect x="112" y="216" width="176" height="48" rx="20" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="200" y="237" class="nm" text-anchor="middle">설정 오류 · 차단</text>
+        <text x="200" y="254" class="sb" text-anchor="middle">127 · 옵션 형태 오류</text>
+
+        <!-- D2: baseline 선언? -->
+        <polygon points="500,312 600,360 500,408 400,360" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="500" y="356" class="nm" text-anchor="middle">baseline</text>
+        <text x="500" y="373" class="nm" text-anchor="middle">선언됐나?</text>
+
+        <!-- D3: 기준선 대비 신규 진단 줄? (focal) -->
+        <polygon points="500,472 600,520 500,568 400,520" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+        <text x="500" y="516" class="nm" text-anchor="middle">기준선 대비</text>
+        <text x="500" y="533" class="nm" text-anchor="middle">신규 진단 줄?</text>
+
+        <!-- 차단 (end) -->
+        <rect x="112" y="496" width="176" height="48" rx="20" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="200" y="517" class="nm" text-anchor="middle">차단</text>
+        <text x="200" y="534" class="sb" text-anchor="middle">신규 줄만 표시</text>
+
+        <!-- 통과 (end) -->
+        <rect x="720" y="496" width="160" height="48" rx="20" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="800" y="517" class="nm" text-anchor="middle">통과</text>
+        <text x="800" y="534" class="sb" text-anchor="middle">축소 가능 안내</text>
+
+        <!-- 기준선 파일 (store) -->
+        <rect x="404" y="616" width="192" height="48" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <text x="500" y="637" class="nm" text-anchor="middle">기준선 파일</text>
+        <text x="500" y="654" class="mo" text-anchor="middle">.harness/baselines/tsc.txt</text>
+
+        <!-- ===== Callouts (margins) ===== -->
+        <text x="48" y="632" class="co">changed·match·normalize 값은</text>
+        <text x="48" y="650" class="co">node 프리셋 데이터를 gates.json에</text>
+        <text x="48" y="668" class="co">복사한 것 — 코드는 언어 중립</text>
+        <path d="M 232 628 Q 420 620 452 545" fill="none" stroke="rgba(45,49,66,0.40)" stroke-width="1" stroke-dasharray="4,3"/>
+        <circle cx="452" cy="545" r="2" fill="#2d3142"/>
+
+        <text x="632" y="632" class="co">사람이 gate baseline으로 기록하고</text>
+        <text x="632" y="650" class="co">팀이 커밋한다 — 늘어난 줄은</text>
+        <text x="632" y="668" class="co">MR 리뷰가 본다</text>
+        <path d="M 626 630 Q 612 630 598 640" fill="none" stroke="rgba(45,49,66,0.40)" stroke-width="1" stroke-dasharray="4,3"/>
+        <circle cx="596" cy="640" r="2" fill="#2d3142"/>
+
+        <!-- ===== Legend ===== -->
+        <line x1="40" y1="704" x2="960" y2="704" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="40" y="722" class="lh">LEGEND · 모양이 종류를 나타냄</text>
+
+        <rect x="40" y="736" width="24" height="12" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="72" y="746" class="lg">결과</text>
+
+        <rect x="136" y="736" width="24" height="12" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="168" y="746" class="lg">단계</text>
+
+        <rect x="232" y="736" width="24" height="12" rx="2" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <text x="264" y="746" class="lg">추적 파일</text>
+
+        <polygon points="364,742 376,736 388,742 376,748" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="396" y="746" class="lg">판정</text>
+
+        <line x1="472" y1="742" x2="500" y2="742" stroke="#bf4520" stroke-width="1.4" marker-end="url(#gcb-arrow-accent)"/>
+        <text x="508" y="746" class="lg">기준선 판정(새 경로)</text>
+
+        <line x1="672" y1="742" x2="700" y2="742" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#gcb-arrow)"/>
+        <text x="708" y="746" class="lg">읽기</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

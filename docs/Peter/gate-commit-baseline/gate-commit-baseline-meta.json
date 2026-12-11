@@ -1,0 +1,12 @@
+{
+  "user": "Peter",
+  "task": "gate-commit-baseline",
+  "created": "2026-12-11",
+  "firstActivatedAt": "2026-12-11T00:40:14.989Z",
+  "baseSha": "0df686c24d64da5309006a9993b49346de013b76",
+  "status": "open",
+  "closedAt": null,
+  "forcedAt": null,
+  "forcedIssues": null,
+  "reviews": []
+}

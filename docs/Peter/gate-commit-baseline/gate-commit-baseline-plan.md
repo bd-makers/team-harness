@@ -1,0 +1,29 @@
+# gate-commit-baseline — Plan
+
+## 목표
+원래 있던 오류가 많은 저장소에서 커밋 게이트가 이 변경이 만들지 않은 실패로는 막지 않고, 새 실패는 계속 막게 합니다.
+`gates.json`의 `commandOptions`(변경 glob `changed` + 기록된 기준선 `baseline`)와 `gate baseline` 동사로 구현하며, 언어 지식은 node 프리셋 데이터에만 둡니다.
+방향은 B+D로 정했습니다(spec D-1). 기준선 증가는 MR 리뷰에 맡기고(D-6), 프리셋은 두 선언을 기본으로 제안합니다(D-7).
+
+## 단계
+- [x] [사람] spec 검토 승인 — Peter (2026-12-11)
+- [x] spec/plan 다이어그램 작성 → docs/Peter/gate-commit-baseline/gate-commit-baseline-diagram.html
+- [ ] 실패 테스트 먼저 — `tests/gate-command.test.mjs` S1–S6, `tests/presets.test.mjs` S7 (spec Done evidence의 테스트 이름 그대로)
+- [ ] `commandOptions` 읽기·형태 검증(설정 오류) — `src/commands/gate.mjs`
+- [ ] `changed` 건너뛰기 — `changedFiles()` 재사용, `gate format`과 같은 glob 관례, 객체 모양은 `selectByChange` 뒤에 적용
+- [ ] `baseline` 판정 — 출력 캡처(`maxBuffer` 명시), `match` 필터·`normalize`·다중집합 차이, 판정 표 5행, 신규 줄만 출력, systemMessage 요약
+- [ ] `gate baseline` 동사 — 기록·증감 출력·귀속 불가 거부, usage 문자열
+- [ ] 프리셋 → 제안 — `templates/presets/node.json` tsc 항목, `evaluate`/`buildProposal`(단일 모양)·`applyProposal`·`describeProposal`, `gate suggest` 덮어쓰기 경고에 기존 키
+- [ ] 문서 — `CHANGELOG.md` Unreleased(minor, 소비자 영향·`gate baseline` 사용법·기준선 증가는 리뷰 대상), `docs/harness-cycle.md` S5 행
+- [ ] 검증 — `mise exec node@24.22.1 -- npm test`, `node bin/harness-team.mjs doctor`, scratchpad e2e(yarn 머리말 + tsc 형식 가짜 명령으로 baseline → 통과 → 1줄 추가 → 차단)를 명령·출력으로 artifact에 남김
+- [ ] 리뷰 — `harness-team review codex`(D2), 결과를 artifact `## Reviews`에 기록
+- [ ] ship 완료
+
+## Ontology 변경 로그
+*개념이 새로 정의되거나 의미가 바뀌면 한 줄로 기록. spec.md의 Ontology 섹션을 갱신할 트리거가 된다.*
+
+- 2026-12-11: 명령 옵션(`commandOptions`)·변경 glob·진단 줄·정규화·기준선·신규 줄·귀속 불가 실패를 새로 정의했습니다(spec Ontology).
+
+## 참고
+- 설계·판정 표·후보 비교: `gate-commit-baseline-spec.md` `## 설계 / 접근`
+- bodoc4 적용 MR(migrate → `gate suggest`/손 편집 → `gate baseline` → 커밋)은 이 task 밖입니다. 선행 확인: bodoc4 `yarn run test` 통과 여부(spec D-9)
