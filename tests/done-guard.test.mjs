@@ -660,6 +660,14 @@ test('parseReviewMarkers: 코드 fence 안(``` · ~~~ · 더 긴 fence)에 인�
     // shipcheck S1: 목록 안 인용 fence, 인용 안 목록 fence.
     listQuote: ['- > ```', `  > ${m('quoted')}`, '  > ```', m('real')],
     quoteList: ['> - ```', `>   ${m('quoted')}`, '>   ```', m('real')],
+    // shipcheck S1 재검증: 본문 안 4칸 들여쓴 ``` 는 닫는 줄이 아니다(최상위 fence 는 3칸까지만 닫는다).
+    indentedBody: ['```text', '    ```', m('quoted'), '```', m('real')],
+    tabBody: ['```text', '\t```', m('quoted'), '```', m('real')],
+    closeIndent3: ['```text', m('quoted'), '   ```', m('real')],
+    // 컨테이너가 끝나면 그 안 fence 도 닫힌다 — 닫는 줄을 잊은 인용·목록 fence 뒤 실제 마커를 숨기지 않는다.
+    quoteEnds: ['> ```', `> ${m('quoted')}`, m('real')],
+    listEnds: ['- ```', `  ${m('quoted')}`, m('real')],
+    listBodyDeeper: ['- ```', '      ```', `  ${m('quoted')}`, '  ```', m('real')],
   };
   for (const [name, lines] of Object.entries(edges)) {
     assert.deepEqual(parseReviewMarkers(lines.join('\n')).map(x => x.kind), ['real'], name);
