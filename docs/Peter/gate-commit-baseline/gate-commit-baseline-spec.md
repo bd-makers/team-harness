@@ -65,7 +65,7 @@
 ### 실측
 - `.harness/gates.json` commit = `["yarn tsc --noEmit", "yarn run test"]`, fingerprint preset `node`, pm `yarn`. `.claude/settings.json`에서 `pre-commit-check.sh` 훅의 timeout이 120초임을 확인했습니다.
   `.claude/hooks/pre-commit-check.sh`는 `yarn type-check`가 직접 적힌 옛 훅입니다(요청 세션 조사).
-- yarn 1.22.22(classic). `yarn tsc --version`의 출력은 `yarn run v1.22.22` / `$ /Users/peter/Documents/workspace/bodoc4/node_modules/.bin/tsc --version` /
+- yarn 1.22.22(classic). `yarn tsc --version`의 출력은 `yarn run v1.22.22` / `$ /Users/…/bodoc4/node_modules/.bin/tsc --version` /
   `Version 5.9.2` / `Done in 0.48s.`입니다. **머리말에 머신별 절대경로와 실행마다 달라지는 시간이 들어갑니다.** 출력 전체를 기준선으로 삼을 수 없습니다.
 - `./node_modules/.bin/tsc --noEmit --pretty false`(node 24.22.1, mise): **8초, exit 2, 3,044줄(463,033 B)**. 그중 `^.+\(\d+,\d+\): error TS\d+:` 줄이
   **1,593줄**(채팅의 1,593건과 일치), `^error TS\d+:`(위치 없음) 0줄, 나머지는 들여쓴 이어짐 줄입니다. 오류가 있는 파일은 284개입니다.
