@@ -13,6 +13,7 @@
 - **`harness-team sync --no-hooks`** (task `sync-no-hooks`, minor). cursor 미러와 `.harness/cursor-mirror.json`만 갱신하고 post-commit·pre-push 훅 파일은 건드리지 않는다. 훅 관리자(lefthook 등)가 pr-check를 자기 설정으로 돌리는 저장소는 플래그 없는 sync가 관리자 훅 맨 위에 블록을 넣어 검사가 두 번 돌고 정책이 엇갈려 sync를 피했고, 그 결과 `.mdc`를 손으로 써 manifest가 어긋났다(다운스트림 실측). 플래그 없는 동작은 그대로다.
 
 ### Changed
+- **claude 엔진 리뷰 프롬프트 앞에 세션 사실 한 줄을 붙인다** (task `review-session-facts`). plan 모드라 승인이 필요한 명령은 못 쓰니 검증하지 못한 것을 판정에 적고, artifact 기록은 CLI가 한다는 내용이다. 기록된 claude 리뷰 22회 중 2회가 리뷰를 직접 남기려 했다(2026-12-12 harness-audit F2). codex·custom 엔진과 `--prompt-file` 프롬프트는 그대로다.
 - **ship 6번: PR 본문 뷰 SVG는 커밋 SHA로 고정한 raw URL로 건다.** 종전 안내(PR head 브랜치 blob URL)는 머지 뒤 브랜치가 지워지면 깨지고 blob 주소는 HTML 페이지다. forge별 형식과 비공개 저장소 단서를 함께 적었다.
 
 ## [0.59.0] - 2026-11-27

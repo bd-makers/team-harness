@@ -1,0 +1,25 @@
+{
+  "user": "hslee",
+  "task": "review-session-facts",
+  "created": "2026-12-12",
+  "firstActivatedAt": "2026-12-12T05:52:36.219Z",
+  "baseSha": "c5258f9cd6627adf7cd5666373684c4bbbe6fa47",
+  "status": "open",
+  "closedAt": null,
+  "forcedAt": null,
+  "forcedIssues": null,
+  "reviews": [
+    {
+      "kind": "codex",
+      "engine": "codex",
+      "model": null,
+      "scope": "worktree",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "c5258f9cd6627adf7cd5666373684c4bbbe6fa47",
+      "tip": "c5258f9cd6627adf7cd5666373684c4bbbe6fa47",
+      "at": "2026-12-12T05:56:15.955Z",
+      "exitCode": 0,
+      "outputBytes": 508
+    }
+  ]
+}
