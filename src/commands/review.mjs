@@ -42,6 +42,18 @@ export const REVIEW_PROMPT_TEMPLATE = [
   'If nothing significant is found, say so explicitly. <focus arguments, if any>',
 ].join('\n');
 
+// claude 엔진(plan 모드) 세션의 사실 — 리뷰어가 모르면 "기록하지 못했다"는 설명에 출력을 쓰거나 기록을 다른 곳에
+// 남긴다(claude 엔진 기록 22회 중 2회, 2026-12-12 harness-audit). 기록은 runReview 가 한다. codex·custom 엔진과
+// --prompt-file(사용자가 쓴 프롬프트)에는 붙이지 않는다 — 그 세션의 사실은 이 문장과 다를 수 있다.
+export const CLAUDE_REVIEW_SESSION_FACTS = 'This review runs in Claude Code plan mode. '
+  + 'Commands that need approval (most test suites, for example) are not available here, '
+  + 'so state in your verdict what you could not verify; the author runs them. '
+  + 'The harness CLI records your reply in the task artifact, so do not try to write it there yourself.';
+
+export function withReviewSessionFacts({ engine, prompt, promptText = null }) {
+  return engine === 'claude' && promptText === null ? `${CLAUDE_REVIEW_SESSION_FACTS}\n${prompt}` : prompt;
+}
+
 // template 은 프레이밍 템플릿(review-prompts.mjs)의 본문 — 없으면 공용 프롬프트. taskPaths 는 활성 task 의
 // spec/plan/artifact 상대 경로: task-docs·shipcheck·testcritic 템플릿이 엔진에게 읽으라고 지시하는 자리를
 // CLI 가 채운다(에이전트가 경로를 써 넣던 일이 사라진다). promptText(--prompt-file)가 있으면 둘 다 무시한다.
@@ -632,7 +644,8 @@ export async function runReview(ctx, deps = {}) {
     plan: taskFileRel(active.user, active.task, 'plan.md'),
     artifact: taskFileRel(active.user, active.task, 'artifact.md'),
   };
-  const prompt = buildPrompt({ scope, base, mergeBase, focus, promptText, template: template ? template.template : null, taskPaths });
+  const built = buildPrompt({ scope, base, mergeBase, focus, promptText, template: template ? template.template : null, taskPaths });
+  const prompt = withReviewSessionFacts({ engine, prompt: built, promptText });
 
   let result;
   try {
