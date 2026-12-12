@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm, chmod } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { runReview, resolveReviewer, resolveEngine, engineArgv, renderReviewBlock } from '../src/commands/review.mjs';
+import { runReview, resolveReviewer, resolveEngine, engineArgv, renderReviewBlock, unwrapClaudeJson } from '../src/commands/review.mjs';
 import { modelIssue, reviewersConfigIssue } from '../src/reviewers-config.mjs';
 import { readTaskMeta } from '../src/commands/summary.mjs';
 import { taskArtifactTemplate, taskSpecTemplate, parseDoneEvidenceDeclaration, runTask, runDone } from '../src/commands/task.mjs';
@@ -70,9 +70,9 @@ async function review(dir, { flags = {}, taskArgs = [], which = only('codex', 'c
 
 test('engineArgv: 모델 없으면 argv 는 이 기능 이전과 같고, 모델은 프롬프트 앞 한 칸으로 들어간다', () => {
   assert.deepEqual(engineArgv('codex', { prompt: 'P' }), ['exec', '--sandbox', 'read-only', 'P']);
-  assert.deepEqual(engineArgv('claude', { prompt: 'P', model: null }), ['-p', '--permission-mode', 'plan', 'P']);
+  assert.deepEqual(engineArgv('claude', { prompt: 'P', model: null }), ['-p', '--permission-mode', 'plan', '--output-format', 'json', 'P']);
   assert.deepEqual(engineArgv('codex', { prompt: 'P', model: 'gpt-5.5' }), ['exec', '--sandbox', 'read-only', '-m', 'gpt-5.5', 'P']);
-  assert.deepEqual(engineArgv('claude', { prompt: 'P', model: 'opus' }), ['-p', '--permission-mode', 'plan', '--model', 'opus', 'P']);
+  assert.deepEqual(engineArgv('claude', { prompt: 'P', model: 'opus' }), ['-p', '--permission-mode', 'plan', '--output-format', 'json', '--model', 'opus', 'P']);
   assert.throws(() => engineArgv('custom', { prompt: 'P', model: 'x' }), /custom/);
 });
 
@@ -397,4 +397,78 @@ test('review (엔진 생략): spec 을 읽지 못하면(ENOENT 아님) default �
     const r = await review(missing.dir);
     assert.equal(r.calls[0].engine, 'claude', 'spec 이 없으면(ENOENT) task 프로필 없음 → default(fast)');
   } finally { await rm(missing.dir, { recursive: true, force: true }); }
+});
+
+// ─── 실행 기록 (task review-run-accounting) ─────────────────────────────────
+// claude 는 `--output-format json` 으로 돈다 — 본문은 `result`, 문서가 보장한 `session_id`·`total_cost_usd` 만 기록한다.
+
+async function reviewWith(dir, taskArgs, outcome) {
+  const { logs, restore } = captureLogs();
+  try {
+    const { result, exitCode } = await withExit(() => runReview({ targetDir: dir, flags: {}, taskArgs }, { which: only('codex', 'claude'), runEngine: async () => outcome }));
+    return { result, exitCode, logs };
+  } finally { restore(); }
+}
+
+test('unwrapClaudeJson: result 를 본문으로, session_id·total_cost_usd 만 기록 — JSON 이 아니면 stdout 그대로', () => {
+  const json = JSON.stringify({ type: 'result', result: 'P2 x\nverdict: ok', session_id: 's-1', total_cost_usd: 0.42, other: 1 });
+  assert.deepEqual(unwrapClaudeJson(json), { text: 'P2 x\nverdict: ok', accounting: { sessionId: 's-1', costUsd: 0.42 }, isError: false });
+  assert.deepEqual(unwrapClaudeJson('plain review'), { text: 'plain review', accounting: {}, isError: false });
+  assert.deepEqual(unwrapClaudeJson('{"result": 3}'), { text: '{"result": 3}', accounting: {}, isError: false }, 'result 가 문자열이 아니면 봉투로 보지 않는다');
+  assert.deepEqual(unwrapClaudeJson('{"result": "r", "session_id": 7}'), { text: 'r', accounting: {}, isError: false }, '타입이 다른 필드는 기록하지 않는다');
+  assert.equal(unwrapClaudeJson('{"is_error": true, "result": "API Error: 529"}').isError, true);
+  assert.equal(unwrapClaudeJson('{"is_error": true, "subtype": "error_max_turns"}').isError, true, 'result 가 없어도 is_error 는 실패다');
+});
+
+test('review claude exit 0 + is_error: 오류 경로로 가고 오류 문장을 리뷰로 기록하지 않는다 (리뷰 P2)', async () => {
+  const { dir } = await makeFixture();
+  try {
+    const stdout = JSON.stringify({ is_error: true, result: 'API Error: 529 overloaded', session_id: 's' });
+    const r = await reviewWith(dir, ['claude'], { exitCode: 0, stdout, stderr: '' });
+    assert.equal(r.exitCode, 1);
+    assert.ok(r.logs.some(l => l.includes('is_error: true')), r.logs.join('\n'));
+    assert.ok(r.logs.some(l => l.includes('stdout: API Error: 529 overloaded')), r.logs.join('\n'));
+    assert.deepEqual((await readTaskMeta(dir, 'tester', 'demo')).reviews, []);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('review claude: artifact 에는 JSON 봉투가 아니라 본문, meta 에 durationMs·sessionId·costUsd', async () => {
+  const { dir, taskDir } = await makeFixture();
+  try {
+    const stdout = JSON.stringify({ result: 'P3 nit\nverdict: ok', session_id: 's-9', total_cost_usd: 0.05 });
+    const r = await reviewWith(dir, ['claude'], { exitCode: 0, stdout, stderr: '' });
+    assert.equal(r.exitCode, undefined, r.logs.join('\n'));
+    const [entry] = (await readTaskMeta(dir, 'tester', 'demo')).reviews;
+    assert.equal(entry.sessionId, 's-9');
+    assert.equal(entry.costUsd, 0.05);
+    assert.ok(Number.isInteger(entry.durationMs) && entry.durationMs >= 0);
+    assert.equal(entry.outputBytes, Buffer.byteLength('P3 nit\nverdict: ok'), '바이트 수는 본문 기준');
+    const artifact = await readFile(join(taskDir, 'demo-artifact.md'), 'utf8');
+    assert.match(artifact, /^P3 nit\nverdict: ok$/m);
+    assert.ok(!artifact.includes('"session_id"'), '봉투는 artifact 에 들어가지 않는다');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('review codex: stdout 은 그대로 본문이고 durationMs 만 더해진다 — JSON 모양이어도 풀지 않는다', async () => {
+  const { dir } = await makeFixture();
+  try {
+    const stdout = JSON.stringify({ result: 'x', session_id: 's', total_cost_usd: 1 });
+    const r = await reviewWith(dir, ['codex'], { exitCode: 0, stdout, stderr: '' });
+    assert.equal(r.exitCode, undefined, r.logs.join('\n'));
+    const [entry] = (await readTaskMeta(dir, 'tester', 'demo')).reviews;
+    assert.ok(Number.isInteger(entry.durationMs));
+    assert.ok(!Object.hasOwn(entry, 'sessionId') && !Object.hasOwn(entry, 'costUsd'));
+    assert.equal(entry.outputBytes, Buffer.byteLength(stdout));
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('review claude exit≠0: 오류 패킷이 stdout 의 실패 원인을 보이고 아무것도 기록하지 않는다', async () => {
+  const { dir } = await makeFixture();
+  try {
+    const stdout = JSON.stringify({ result: 'Failed to authenticate: OAuth session expired' });
+    const r = await reviewWith(dir, ['claude'], { exitCode: 1, stdout, stderr: '' });
+    assert.equal(r.exitCode, 1);
+    assert.ok(r.logs.some(l => l.includes('stdout: Failed to authenticate: OAuth session expired')), r.logs.join('\n'));
+    assert.deepEqual((await readTaskMeta(dir, 'tester', 'demo')).reviews, []);
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });
