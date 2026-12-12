@@ -16,11 +16,15 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const pexec = promisify(execFile);
 const git = (cwd, ...args) => pexec('git', ['-C', cwd, ...args]);
 
+// 기본 artifact 는 코드 리뷰 마커를 품는다 — 리뷰 권장 안내는 그 안내를 다루는 테스트만 본다.
+const REVIEWED = '<!-- harness:review kind=codex scope=diff tip=abc at=2026-12-11T00:00:00Z -->';
 const FILLED = {
   'spec.md': '# t — Spec\n\n## 목적 / 요구사항\n채움\n',
   'plan.md': '# t — Plan\n\n## 단계\n- [x] 1. 채움\n',
-  'artifact.md': '# t — Artifact\n\n## 결과\n\n- 채움\n\n## Reviews\n\n## Learnings\n',
+  'artifact.md': `# t — Artifact\n\n## 결과\n\n- 채움\n\n## Reviews\n\n${REVIEWED}\n\n## Learnings\n`,
 };
+// 리뷰 마커를 뺀 artifact — 리뷰 권장 안내·done 가드의 리뷰 누락을 다루는 테스트가 쓴다.
+const UNREVIEWED = FILLED['artifact.md'].replace(`${REVIEWED}\n\n`, '');
 const TEMPLATES = { 'spec.md': taskSpecTemplate, 'plan.md': taskPlanTemplate, 'artifact.md': taskArtifactTemplate };
 const SKIP_LINE = '- 다이어그램: 미실행 — 구조 변화 없음 (2026-10-06)';
 const VIEW_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>\n';
@@ -181,6 +185,66 @@ test('pr-check: 다이어그램은 권장이다 — 없으면 막지 않고 안�
     await writeTask(dir, 't', { diagram: false, files: { 'artifact.md': FILLED['artifact.md'].replace('- 채움\n', `- 채움\n${SKIP_LINE}\n`) } });
     await commit(dir);
     assert.deepEqual((await check(dir, 'HEAD')).tasks[0].notes, []);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+// ship-review-nudge: 코드 리뷰도 권장이다(D11) — 중요도와 무관하게 기록이 없으면 안내만 내고 통과한다.
+// 문서만 보는 프레이밍(shipcheck·contrarian·simplifier)·실패한 실행·재개 전 라운드의 기록은 코드 리뷰로 세지 않는다.
+test('pr-check: 코드 리뷰 기록이 없으면 막지 않고 안내만 — 문서 전용 프레이밍·실패·재개 전 기록은 세지 않는다', async () => {
+  const dir = await repo();
+  const marker = (kind, at = '2026-12-11T00:00:00Z') => `<!-- harness:review kind=${kind} scope=diff tip=abc at=${at} -->`;
+  const artifactWith = (...markers) => UNREVIEWED.replace('## Reviews\n', `## Reviews\n\n${markers.join('\n')}\n`);
+  const writeMeta = meta => writeFile(join(dir, 'docs', 'u', 't', 't-meta.json'), JSON.stringify(meta));
+  const reviewNote = async () => (await check(dir, 'HEAD')).tasks[0].notes.some(n => n.startsWith('권장: 코드 리뷰 기록 없음'));
+  try {
+    await writeTask(dir, 't', { files: { 'artifact.md': UNREVIEWED } });
+    await commit(dir);
+    const { out, exitCode } = await capture(() => runPrCheck({ targetDir: dir, flags: { base: 'main' } }));
+    assert.equal(exitCode, undefined, out);
+    assert.match(out, /✓ pr-check HEAD: u\/t\n  · 권장: 코드 리뷰 기록 없음 — PR 전에 \/harness-review/);
+
+    await writeTask(dir, 't', { files: { 'artifact.md': artifactWith(marker('codex-shipcheck'), marker('claude-contrarian'), marker('codex-simplifier')) } });
+    await commit(dir);
+    assert.equal(await reviewNote(), true, '문서 전용 프레이밍만 있으면 안내');
+
+    await writeTask(dir, 't', { files: { 'artifact.md': artifactWith(marker('codex').replace('scope=diff', 'scope=task-docs')) } });
+    await commit(dir);
+    assert.equal(await reviewNote(), true, 'scope=task-docs 기록은 kind 가 엔진 이름이어도 세지 않는다');
+
+    await writeTask(dir, 't', { files: { 'artifact.md': artifactWith(marker('codex').replace('scope=diff', 'scope=release-docs')) } });
+    await commit(dir);
+    assert.equal(await reviewNote(), true, '옛 release-docs 같은 문서 scope 는 세지 않는다');
+
+    const quoted = ['```text', `S4 pass — ${marker('codex')}`, '```', marker('codex-shipcheck')];
+    await writeTask(dir, 't', { files: { 'artifact.md': artifactWith(...quoted) } });
+    await commit(dir);
+    assert.equal(await reviewNote(), true, 'fence 안에 인용된 마커는 기록이 아니다');
+
+    await writeTask(dir, 't', { files: { 'artifact.md': artifactWith(marker('codex').replace(' scope=diff', '')) } });
+    await commit(dir);
+    assert.equal(await reviewNote(), false, 'scope 없는 옛 손 마커는 센다');
+
+    await writeTask(dir, 't', { files: { 'artifact.md': artifactWith(marker('codex-adversarial')) } });
+    await commit(dir);
+    assert.equal(await reviewNote(), false, '-adversarial 은 코드 리뷰로 센다');
+
+    await writeTask(dir, 't', { files: { 'artifact.md': UNREVIEWED } });
+    await writeMeta({ firstActivatedAt: '2026-12-01T00:00:00Z', reviews: [{ kind: 'claude', at: '2026-12-11T00:00:00Z', exitCode: 1 }] });
+    await commit(dir);
+    assert.equal(await reviewNote(), true, '실패한 meta.reviews 실행은 세지 않는다');
+
+    await writeMeta({ firstActivatedAt: '2026-12-01T00:00:00Z', reviews: [{ kind: 'claude', at: '2026-12-11T00:00:00Z', exitCode: 0 }] });
+    await commit(dir);
+    assert.equal(await reviewNote(), false, 'meta.reviews 의 성공한 코드 리뷰는 센다');
+
+    await writeMeta({ firstActivatedAt: '2026-12-01T00:00:00Z', reopenedAt: '2026-12-12T00:00:00Z', reviews: [{ kind: 'claude', at: '2026-12-11T00:00:00Z' }] });
+    await commit(dir);
+    assert.equal(await reviewNote(), true, '재개 전 라운드의 리뷰는 세지 않는다');
+
+    // 손으로 깨뜨린 meta 가 pr-check 를 죽이지 않는다 — 깨진 기록은 없는 것이다 (codex P2).
+    await writeFile(join(dir, 'docs', 'u', 't', 't-meta.json'), '{"reopenedAt":{"toString":1},"reviews":[{"kind":"codex","at":{"toString":1}}]}');
+    await commit(dir);
+    assert.equal(await reviewNote(), true, 'toString 을 가린 객체 시각은 던지지 않고 기록으로 세지 않는다');
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
@@ -409,7 +473,8 @@ test('pr-check --json: envelope 에 base 와 task 별 issues 를 싣는다', asy
     assert.equal(env.base, 'main');
     assert.equal(env.checks[0].tasks[0].task, 'u/t');
     assert.equal(env.checks[0].tasks[0].issues.length, 1);
-    assert.equal(env.checks[0].tasks[0].notes.length, 1);
+    // 템플릿 artifact 에는 리뷰 마커가 없다 — 다이어그램·코드 리뷰 권장 안내 둘.
+    assert.deepEqual(env.checks[0].tasks[0].notes.map(n => n.split(' — ')[0]), ['권장: 다이어그램 없음', '권장: 코드 리뷰 기록 없음']);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
@@ -771,7 +836,7 @@ const prePush = (dir, stdin, flags = {}) =>
 test('pr-check --pre-push (S3): plan 전부 체크 + done 가드 issue → 실패, 문서 누락 안내는 내지 않는다', async () => {
   const dir = await repo();
   try {
-    await writeTask(dir, 't', { files: { 'spec.md': SPEC_REVIEW_REQUIRED } });
+    await writeTask(dir, 't', { files: { 'spec.md': SPEC_REVIEW_REQUIRED, 'artifact.md': UNREVIEWED } });
     await commit(dir);
     const r = await prePush(dir, await headStdin(dir));
     assert.equal(r.exitCode, 1, r.out);
@@ -795,7 +860,7 @@ test('pr-check --pre-push: 원장 전용 ref 와 가드 실패 ref 를 함께 pu
     await commit(dir);
     const ledgerSha = (await git(dir, 'rev-parse', 'HEAD')).stdout.trim();
     await git(dir, 'checkout', '-q', 'feature');
-    await writeTask(dir, 't', { files: { 'spec.md': SPEC_REVIEW_REQUIRED } });
+    await writeTask(dir, 't', { files: { 'spec.md': SPEC_REVIEW_REQUIRED, 'artifact.md': UNREVIEWED } });
     await commit(dir);
     const stdin = `${await headStdin(dir)}refs/heads/ledger ${ledgerSha} refs/heads/ledger ${'0'.repeat(40)}\n`;
     const r = await prePush(dir, stdin, { json: true });
@@ -810,7 +875,7 @@ test('pr-check --pre-push: 원장 전용 ref 와 가드 실패 ref 를 함께 pu
 test('pr-check --pre-push (S3): 유효한 우회 기록(forcedAt)이면 경고만 내고 통과, 재개 뒤의 옛 기록은 무효', async () => {
   const dir = await repo();
   try {
-    await writeTask(dir, 't', { files: { 'spec.md': SPEC_REVIEW_REQUIRED } });
+    await writeTask(dir, 't', { files: { 'spec.md': SPEC_REVIEW_REQUIRED, 'artifact.md': UNREVIEWED } });
     const metaPath = join(dir, 'docs/u/t/t-meta.json');
     await writeFile(metaPath, JSON.stringify({ forcedAt: '2026-11-18T00:00:00.000Z', forcedIssues: ['x'] }) + '\n');
     await commit(dir);
@@ -839,7 +904,7 @@ test('pr-check --pre-push (S3): 미완 단계가 남은 plan 은 가드 대상�
 test('pr-check --pre-push (S3): HEAD 가 아닌 sha·미정리 트리에서는 가드를 건너뛰고 그 사실을 안내한다', async () => {
   const dir = await repo();
   try {
-    await writeTask(dir, 't', { files: { 'spec.md': SPEC_REVIEW_REQUIRED } });
+    await writeTask(dir, 't', { files: { 'spec.md': SPEC_REVIEW_REQUIRED, 'artifact.md': UNREVIEWED } });
     await commit(dir);
     const stdin = await headStdin(dir);
     await writeFile(join(dir, 'scratch.txt'), 'untracked\n');
@@ -859,7 +924,7 @@ test('pr-check --pre-push (S3): HEAD 가 아닌 sha·미정리 트리에서는 �
 test('pr-check --pre-push --json (S3): 가드만 실패하면 summary·nextActions 가 문서 누락이 아니라 가드를 말한다', async () => {
   const dir = await repo();
   try {
-    await writeTask(dir, 't', { files: { 'spec.md': SPEC_REVIEW_REQUIRED } });
+    await writeTask(dir, 't', { files: { 'spec.md': SPEC_REVIEW_REQUIRED, 'artifact.md': UNREVIEWED } });
     await commit(dir);
     const r = await prePush(dir, await headStdin(dir), { json: true });
     assert.equal(r.exitCode, 1, r.out);

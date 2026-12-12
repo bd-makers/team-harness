@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import {
   runDone, taskArtifactTemplate, taskPlanTemplate, taskSpecTemplate, parsePorcelainPaths,
   parseDoneEvidenceDeclaration, classifyChangedPaths, parseReviewMarkers, DONE_EVIDENCE_DEFAULT, describeDoneScope,
-  VERIFY_KIND_SUFFIXES, parseMetaReviews, isCheckboxOnlyChange,
+  VERIFY_KIND_SUFFIXES, parseMetaReviews, evidenceWindowStart, isCheckboxOnlyChange,
 } from '../src/commands/task.mjs';
 import { taskClosure } from '../src/task-closure.mjs';
 
@@ -639,6 +639,45 @@ test('parseReviewMarkers: 유효 마커 파싱, 깨진 마커는 무시', () => 
   assert.equal(markers[1].scope, null);
 });
 
+// 리뷰 블록 안 엔진 출력이 인용한 마커는 기록이 아니다 — 열 0 단독 줄이고 열 0 fence 밖인 것만 센다 (ship-review-nudge).
+test('parseReviewMarkers: fence·목록·인용·산문에 인용된 마커는 무시하고 뒤의 실제 마커는 센다', () => {
+  const m = kind => `<!-- harness:review kind=${kind} scope=diff tip=abc at=2026-12-11T00:00:00Z -->`;
+  const artifact = [
+    '```text', `S4 pass — ${m('quoted-backtick')}`, '```',
+    '~~~', m('quoted-tilde'), '~~~',
+    '````text', '```', m('quoted-nested'), '```', '````',
+    m('real'),
+  ].join('\n');
+  assert.deepEqual(parseReviewMarkers(artifact).map(x => x.kind), ['real']);
+
+  const edges = {
+    list: ['- ```text', `  S4 ${m('quoted')}`, '  ```', m('real')],
+    ordered: ['1. ~~~', `   ${m('quoted')}`, '   ~~~', m('real')],
+    quote: ['> ```', `> ${m('quoted')}`, '> ```', m('real')],
+    inline: ['```npm test``` 로 확인', m('real')],
+    listQuote: ['- > ```', `  > ${m('quoted')}`, '  > ```', m('real')],
+    quoteList: ['> - ```', `>   ${m('quoted')}`, '>   ```', m('real')],
+    // 최상위 fence 는 3칸까지 들여쓴 줄만 닫는다.
+    indentedBody: ['```text', '    ```', m('quoted'), '```', m('real')],
+    tabBody: ['```text', '\t```', m('quoted'), '```', m('real')],
+    closeIndent3: ['```text', m('quoted'), '   ```', m('real')],
+    // 닫는 줄을 잊은 인용·목록 fence 뒤 실제 마커를 숨기지 않는다.
+    quoteEnds: ['> ```', `> ${m('quoted')}`, m('real')],
+    listEnds: ['- ```', `  ${m('quoted')}`, m('real')],
+    listBodyDeeper: ['- ```', '      ```', `  ${m('quoted')}`, '  ```', m('real')],
+    // 본문의 `> ``` ` 는 닫는 줄이 아니다 (claude shipcheck S1 — 회귀였다).
+    quoteLineInBody: ['```text', '> ```', m('quoted'), '```', m('real')],
+    nestedQuote: ['> ```', '> > ```', `> ${m('quoted')}`, '> ```', m('real')],
+    // fence 밖이어도 열 0 단독 줄이 아니면 인용이다.
+    prose: [`근거: ${m('quoted')}`, `| S4 | \`${m('quoted')}\` |`, `${m('quoted')} 참고`, m('real')],
+  };
+  for (const [name, lines] of Object.entries(edges)) {
+    assert.deepEqual(parseReviewMarkers(lines.join('\n')).map(x => x.kind), ['real'], name);
+    // CRLF 작업 트리에서도 같은 판정.
+    assert.deepEqual(parseReviewMarkers(lines.join('\r\n')).map(x => x.kind), ['real'], `${name} (CRLF)`);
+  }
+});
+
 test('parseReviewMarkers: 비-ISO8601 at은 무시 — Date.parse의 관대한 파싱 차단 (codex 리뷰 P2)', () => {
   // '9999'는 Date.parse로는 유효한 미래 시각이라 영구히 신선한 가짜 증거가 된다
   const artifact = '<!-- harness:review kind=codex at=9999 -->';
@@ -1033,6 +1072,19 @@ test('review: required + task 기간 내 마커 → 통과', async () => {
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
+test('review: required + fence 안에 인용된 마커뿐 → 차단 (codex 2차 P2)', async () => {
+  const spec = '# demo — Spec\n\n## Done evidence\n\n```json\n{ "version": 1, "review": "required", "tests": "skip" }\n```\n';
+  const marker = `<!-- harness:review kind=codex scope=worktree tip=none at=${new Date().toISOString()} -->`;
+  const { dir } = await makeEvidenceFixture({ spec, files: {
+    'docs/tester/demo/demo-artifact.md': taskArtifactTemplate('demo') + `\n- 실제 결과\n\n\`\`\`text\nS4 pass — ${marker}\n\`\`\`\n`,
+  } });
+  try {
+    const { logs, exitCode } = await runDoneCapture(dir);
+    assert.equal(exitCode, 1, 'blocks');
+    assert.ok(logs.some(l => l.includes('리뷰 마커가 artifact에 없음')), 'quoted marker is not evidence');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
 test('이전 task 기간의 마커(at < 판정 창 시작)는 무효 → 차단', async () => {
   const spec = '# demo — Spec\n\n## Done evidence\n\n```json\n{ "version": 1, "review": "required", "tests": "skip" }\n```\n';
   const stale = new Date(Date.now() - 3_600_000).toISOString(); // switchedAt(-60s)보다 과거
@@ -1387,6 +1439,10 @@ test('parseMetaReviews: 정규화와 깨진 항목 무시', () => {
     [{ kind: 'codex', at: Date.parse(at), scope: 'diff', tip: 'abc' }]);
   assert.deepEqual(parseMetaReviews(undefined), []);
   assert.deepEqual(parseMetaReviews([{ kind: 'codex-adversarial', at, exitCode: 2 }]), [], 'exitCode ≠ 0 은 증거가 아니다');
+  // 문자열이 아닌 at 은 깨진 항목이다 — toString 을 가린 객체는 던지지 않고, 배열은 시각으로 통과하지 않는다 (codex P2).
+  const odd = JSON.parse(`[{"kind":"codex","at":{"toString":1}},{"kind":"codex","at":["${at}"]},{"kind":"codex","at":5}]`);
+  assert.deepEqual(parseMetaReviews(odd), []);
+  assert.deepEqual(evidenceWindowStart(JSON.parse(`{"reopenedAt":{"toString":null},"firstActivatedAt":["${at}"]}`)), { at: null, iso: null });
 });
 
 test('VERIFY_KIND_SUFFIXES ↔ harness-review.md 접미사 열거 양방향 동기화', async () => {

@@ -1,0 +1,109 @@
+{
+  "user": "chad",
+  "task": "ship-review-nudge",
+  "created": "2026-12-11",
+  "firstActivatedAt": "2026-12-11T08:31:43.144Z",
+  "baseSha": "0df686c24d64da5309006a9993b49346de013b76",
+  "status": "open",
+  "closedAt": null,
+  "forcedAt": null,
+  "forcedIssues": null,
+  "reviews": [
+    {
+      "kind": "codex",
+      "engine": "codex",
+      "model": null,
+      "scope": "worktree",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "0df686c24d64da5309006a9993b49346de013b76",
+      "tip": "0df686c24d64da5309006a9993b49346de013b76",
+      "at": "2026-12-11T08:43:48.379Z",
+      "exitCode": 0,
+      "outputBytes": 1408
+    },
+    {
+      "kind": "codex",
+      "engine": "codex",
+      "model": null,
+      "scope": "worktree",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "0df686c24d64da5309006a9993b49346de013b76",
+      "tip": "0df686c24d64da5309006a9993b49346de013b76",
+      "at": "2026-12-11T08:55:58.091Z",
+      "exitCode": 0,
+      "outputBytes": 1415
+    },
+    {
+      "kind": "codex",
+      "engine": "codex",
+      "model": null,
+      "scope": "diff",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "0df686c24d64da5309006a9993b49346de013b76",
+      "tip": "2f4e6b57cc31198910823197792c3b9f07867934",
+      "at": "2026-12-11T09:39:57.978Z",
+      "exitCode": 0,
+      "outputBytes": 1707
+    },
+    {
+      "kind": "codex-shipcheck",
+      "engine": "codex",
+      "model": null,
+      "scope": "diff",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "0df686c24d64da5309006a9993b49346de013b76",
+      "tip": "1c03fbcef0e5a3107a1ec9f9a2aa3fd6762dd5c2",
+      "at": "2026-12-11T09:47:19.442Z",
+      "exitCode": 0,
+      "outputBytes": 3474
+    },
+    {
+      "kind": "codex-shipcheck",
+      "engine": "codex",
+      "model": null,
+      "scope": "diff",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "0df686c24d64da5309006a9993b49346de013b76",
+      "tip": "839c6704f1aa26909e55e70414a2a3d3516bdcd8",
+      "at": "2026-12-11T09:54:42.452Z",
+      "exitCode": 0,
+      "outputBytes": 3599
+    },
+    {
+      "kind": "claude-shipcheck",
+      "engine": "claude",
+      "model": null,
+      "scope": "diff",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "0df686c24d64da5309006a9993b49346de013b76",
+      "tip": "065209bda3ea834022e5d9314e0d0d13ff80786d",
+      "at": "2026-12-11T10:29:45.733Z",
+      "exitCode": 0,
+      "outputBytes": 3474
+    },
+    {
+      "kind": "codex-shipcheck",
+      "engine": "codex",
+      "model": null,
+      "scope": "diff",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "0df686c24d64da5309006a9993b49346de013b76",
+      "tip": "542fc6dd76ef691d77b1a6117f8087c631f7c7ca",
+      "at": "2026-12-11T10:38:04.914Z",
+      "exitCode": 0,
+      "outputBytes": 3014
+    },
+    {
+      "kind": "codex-shipcheck",
+      "engine": "codex",
+      "model": null,
+      "scope": "diff",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "0df686c24d64da5309006a9993b49346de013b76",
+      "tip": "705865de3a0fdcf6a73a3fd20b00868e9171874f",
+      "at": "2026-12-11T10:41:14.456Z",
+      "exitCode": 0,
+      "outputBytes": 3721
+    }
+  ]
+}

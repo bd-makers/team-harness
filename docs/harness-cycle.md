@@ -38,7 +38,7 @@ Anthropic "Effective harnesses for long-running agents"(세션 간 진행 산출
 | **S4 구현 검증** | spec 시나리오(Given/When/Then) ↔ 증거 | **R2 시나리오 대조**(기계 2 + 루브릭 2, §4-1b) | ✓ R2 시나리오 대조(옵트인 — `scenario check` + `review --framing scenario`, task `r2-scenario-evidence`) |
 | **S5 커밋** | — | **검증 프리셋 실행**(lint·tsc·test) | ✓ `gate commit` — 팀 파일 `.harness/gates.json`(프리셋 제안, workspace는 turbo·nx 위임 또는 디렉터리별) |
 | **S6 코드 리뷰** | 리뷰 기록(`## Reviews`·meta.reviews) | **R3 로컬 리뷰** (PR 전 권장; spec에 `review: required` 선언 시 `done` 강제) | △ spec이 required 선언할 때만 강제 |
-| **S7 PR** | spec·plan·artifact 커밋, **PR 다이어그램**(권장 — 실제 구조 + plan 대비 변화) | **`pr-check`**(3문서 차단, 다이어그램은 안내) | ✓ pr-check · pre-push 훅 · ship 연동 |
+| **S7 PR** | spec·plan·artifact 커밋, **PR 다이어그램**(권장 — 실제 구조 + plan 대비 변화) | **`pr-check`**(3문서 차단, 다이어그램·코드 리뷰 기록은 안내) | ✓ pr-check · pre-push 훅 · ship 연동 |
 | **S8 지식화** | 최상위 **`wiki/`** 항목(기능·모듈 단위), task 폴더 삭제 | — | △ 위키 컴파일(`/harness-wiki` + `wiki sources`, 추가만 — C1, PR 없는 저장소는 커밋 출처) · 원장·nudge가 폴더 없는 done task를 기억(C2a) · ✗ task 폴더 삭제(C2b) |
 
 **가로축** (모든 단계에 걸침)
@@ -237,7 +237,7 @@ Anthropic "Effective harnesses for long-running agents"(세션 간 진행 산출
 
 **D11 — 사이클에 봉사하는 것만 소유한다**
 
-- **강제한다**: PR에 담기는 task 문서 — spec·plan·artifact. 이것만 막는다. 다이어그램은 권장(로직·구조 변화가 있으면 담는다).
+- **강제한다**: PR에 담기는 task 문서 — spec·plan·artifact. 이것만 막는다. 다이어그램은 권장(로직·구조 변화가 있으면 담는다). 코드 리뷰도 권장 — 기록이 없으면 pr-check·ship이 알리기만 한다(task `ship-review-nudge`).
 - **제공한다**: 사이클 S0–S8의 산출물·게이트, 그리고 가로축(인계·팀 가시성·안전 가드·루프 건강·갱신 경로). 쓰든 말든 자유다.
 - **소유하지 않는다**
   - **언어별 로직을 코드에**: 언어·도구 지식은 프리셋 데이터로만 둔다. 훅·CLI에 언어 분기를 넣지 않는다.

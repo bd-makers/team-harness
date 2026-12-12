@@ -944,13 +944,21 @@ export function foldNameStatus(stdout) {
 // 시각으로 받아들인다. 형태를 먼저 보지 않으면 깨진 값이 degrade가 아니라 엉뚱한 창이 된다.
 const ISO_INSTANT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
+// 문자열만 시각 후보다. 손으로 고친 meta 의 `{"toString": 1}` 같은 객체는 정규식의 문자열 변환에서 TypeError 를 던져
+// done 가드·pr-check 를 통째로 죽였고, 배열(`["2026-…"]`)은 문자열로 변환돼 시각으로 통과했다(codex 리뷰 P2, ship-review-nudge).
 function parseIsoInstant(value) {
-  return ISO_INSTANT_RE.test(value ?? '') ? Date.parse(value) : NaN;
+  return typeof value === 'string' && ISO_INSTANT_RE.test(value) ? Date.parse(value) : NaN;
 }
 
 // artifact에 남는 리뷰 마커: <!-- harness:review kind=codex scope=worktree tip=<sha> at=<ISO> -->
 // 섹션 파싱은 취약하므로 파일 전체를 스캔한다. 형식이 깨진 마커는 없는 것과 같이 취급한다.
-const REVIEW_MARKER_RE = /<!--\s*harness:review\s+([^>]*?)-->/g;
+// 줄 맨 앞(열 0)에 단독으로 있고 열 0 에서 연 코드 fence 밖인 것만 기록이다 — CLI 가 쓰는 형태다. 리뷰 블록 안 엔진
+// 출력(shipcheck S4 근거 등)이 인용한 마커가 기록으로 세지던 누수를 막는다(ship-review-nudge). 산문·표·목록·인용 안
+// 마커는 열 0 조건에서 빠지므로 중첩 fence 를 해석하지 않는다. 한계: 들여 연 fence 안의 열 0 마커는 센다.
+const REVIEW_MARKER_LINE_RE = /^<!--\s*harness:review\s+([^>]*?)-->\s*$/;
+// 백틱 fence 의 info string 에는 백틱이 없다 — "```npm test```" 한 줄은 fence 가 아니다.
+const FENCE_OPEN_RE = /^(`{3,}(?=[^`]*$)|~{3,})/;
+const FENCE_CLOSE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 
 // verify 증거로 인정되는 검증 프레이밍 kind 접미사. 열거의 정본은 commands/harness-review.md
 // 5단계다 — src 상수와의 동기화는 pin 테스트가 강제한다. 엔진 자리는 custom 엔진 이름이 올 수
@@ -1039,7 +1047,17 @@ export function parseMetaReviews(reviews) {
 
 export function parseReviewMarkers(artifact) {
   const markers = [];
-  for (const match of artifact.matchAll(REVIEW_MARKER_RE)) {
+  let fence = null;
+  for (const line of artifact.split(/\r?\n/)) {
+    if (fence) {
+      const close = line.match(FENCE_CLOSE_RE);
+      if (close && close[1][0] === fence[0] && close[1].length >= fence.length) fence = null;
+      continue;
+    }
+    const open = line.match(FENCE_OPEN_RE);
+    if (open) { fence = open[1]; continue; }
+    const match = line.match(REVIEW_MARKER_LINE_RE);
+    if (!match) continue;
     const attrs = {};
     for (const kv of match[1].matchAll(/([a-z][a-z0-9-]*)=("[^"]*"|\S+)/gi)) {
       attrs[kv[1].toLowerCase()] = kv[2].replace(/^"|"$/g, '');

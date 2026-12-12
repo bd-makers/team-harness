@@ -1,6 +1,6 @@
 // `harness-team pr-check` — read-only. 하네스가 강제하는 유일한 것(D11)을 판정한다: 이 브랜치가 PR로 담을
-// task 마다 spec·plan·artifact 가 템플릿이 아닌 채로 있는가. 다이어그램은 권장이라(2026-10-06 결정)
-// 없으면 막지 않고 안내(notes)만 낸다. pre-push 에서는 plan 이 전부 체크된 task 에 done 가드를 더한다(done-derive R7,
+// task 마다 spec·plan·artifact 가 템플릿이 아닌 채로 있는가. 다이어그램(2026-10-06 결정)과 코드 리뷰(ship-review-nudge)는
+// 권장이라 없으면 막지 않고 안내(notes)만 낸다. pre-push 에서는 plan 이 전부 체크된 task 에 done 가드를 더한다(done-derive R7,
 // `applyDoneGuard` 참고) — 머지가 곧 종결이라 가드가 머지 전에 돌아야 한다.
 //
 // 호출처는 셋이다(docs/harness-cycle.md §4-6): ship 준비 보고, init 이 설치하는 git pre-push 훅, 원하는 팀의 CI.
@@ -11,7 +11,10 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { resolveScope } from './review.mjs';
-import { taskSpecTemplate, taskPlanTemplate, taskArtifactTemplate, repoPrefix, reviewGateStep, collectDoneIssues } from './task.mjs';
+import {
+  taskSpecTemplate, taskPlanTemplate, taskArtifactTemplate, repoPrefix, reviewGateStep, collectDoneIssues,
+  parseReviewMarkers, parseMetaReviews, evidenceWindowStart,
+} from './task.mjs';
 import { closureFromContent, forcedIsValid } from '../task-closure.mjs';
 import { DIAGRAM_SKIPPED_PREFIX, svgSelfContainmentViolations } from './diagram.mjs';
 import { DOCS_DIR, taskFileRel, taskLabel, diagramKind } from '../task-paths.mjs';
@@ -78,6 +81,22 @@ async function diagramsAt(targetDir, rev, user, task) {
   return present;
 }
 
+// 코드 리뷰 기록 — 판정 창 안의 artifact 마커·meta.reviews 중 문서만 보는 프레이밍이 아닌 것. 리뷰는 권장이라(D11)
+// 없으면 막지 않고 안내만 낸다 — 중요도와 무관하게, ship·pre-push·CI 가 같은 안내를 본다(task ship-review-nudge).
+// 코드를 본 리뷰만 센다. scope 는 코드를 보는 값(diff·worktree·옛 branch)이거나 없어야(손으로 쓴 옛 마커) 한다 —
+// task-docs(`--prompt-file` 문서 리뷰는 kind 가 엔진 이름 그대로일 수 있다)·옛 release-docs 같은 문서 대상은 빠진다
+// (codex 리뷰 1차·2차). kind 로는 shipcheck(문서↔diff 정합)와 contrarian·simplifier 를 뺀다.
+const CODE_REVIEW_SCOPES = new Set(['diff', 'worktree', 'branch']);
+const DOC_ONLY_REVIEW_RE = /-(?:shipcheck|contrarian|simplifier)$/;
+const isCodeReview = r => (r.scope === null || CODE_REVIEW_SCOPES.has(r.scope)) && !DOC_ONLY_REVIEW_RE.test(r.kind);
+async function hasCodeReview(targetDir, rev, { user, task }, artifact) {
+  let meta = null;
+  try { meta = JSON.parse(await showAt(targetDir, rev, taskFileRel(user, task, 'meta.json'))); } catch { /* 없음·깨짐 */ }
+  const { at: windowStart } = evidenceWindowStart(meta);
+  const records = [...parseReviewMarkers(artifact ?? ''), ...parseMetaReviews(meta && meta.reviews)];
+  return records.some(r => (windowStart === null || r.at >= windowStart) && isCodeReview(r));
+}
+
 async function taskFindings(targetDir, rev, { user, task }) {
   const issues = [];
   const notes = [];
@@ -98,6 +117,9 @@ async function taskFindings(targetDir, rev, { user, task }) {
   // 레거시 파일이나 뷰 SVG 중 하나라도 있으면 다이어그램이 있는 것이다.
   if (!skipped && !diagrams.length) {
     notes.push(`권장: 다이어그램 없음 — 로직·구조 변화가 있으면 /harness-diagram 으로 ${diagramRel}(또는 뷰별 ${task}-diagram-<view>.svg) 을 만들어 커밋`);
+  }
+  if (!(await hasCodeReview(targetDir, rev, { user, task }, artifact))) {
+    notes.push('권장: 코드 리뷰 기록 없음 — PR 전에 /harness-review(또는 `harness-team review <engine>`)로 리뷰해 artifact 에 남기기. 막지는 않는다');
   }
   // 뷰 SVG 는 PR 리뷰어가 이미지로 볼 수 있다 — 본문에 걸 경로를 알린다(막지 않음, diagram-svg). 레거시 HTML 은 forge 가 소스로
   // 보이므로 안내하지 않는다. 경로는 저장소 **루트** 기준이다(모노레포 하위 설치 — codex 1차 P2) — forge URL 로 바꾸는 것은

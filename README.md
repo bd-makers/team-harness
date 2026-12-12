@@ -539,6 +539,8 @@ harness-team brief
 하네스가 강제하는 유일한 것(D11)은 PR에 그 task의 spec·plan·artifact를 담는 것입니다.
 `pr-check`는 base 대비 diff가 건드린 task(`docs/<user>/<task>/`)마다 세 문서가 **커밋에** 있고 템플릿 그대로가
 아닌지 판정합니다(없거나 비었거나 템플릿이면 exit 1). 다이어그램은 권장이라 없으면 막지 않고 안내만 냅니다.
+코드 리뷰도 권장입니다 — 변경의 중요도와 무관하게 이 task의 리뷰 기록(`meta.reviews`·artifact 마커, 문서만 본 리뷰 제외)이
+없으면 `권장: 코드 리뷰 기록 없음` 안내만 내고 막지 않습니다. `/harness-ship`은 같은 기준으로 리뷰를 먼저 권합니다.
 생성물 원장(`docs/task_summary.md`·`docs/<user>/<user>-task.md`)만 바꾼 브랜치는 task 문서 없이 통과합니다(`summary --write` 묶음 갱신 PR, D5).
 
 ```bash
