@@ -1,0 +1,37 @@
+{
+  "user": "Peter",
+  "task": "gate-commit-baseline",
+  "created": "2026-12-11",
+  "firstActivatedAt": "2026-12-11T00:40:14.989Z",
+  "baseSha": "0df686c24d64da5309006a9993b49346de013b76",
+  "status": "open",
+  "closedAt": null,
+  "forcedAt": null,
+  "forcedIssues": null,
+  "reviews": [
+    {
+      "kind": "claude",
+      "engine": "claude",
+      "model": null,
+      "scope": "diff",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "0df686c24d64da5309006a9993b49346de013b76",
+      "tip": "6006ade9532d2f33eb5fc6108e0d12ab5150bf8d",
+      "at": "2026-12-11T02:24:59.653Z",
+      "exitCode": 0,
+      "outputBytes": 3488
+    },
+    {
+      "kind": "claude-shipcheck",
+      "engine": "claude",
+      "model": null,
+      "scope": "diff",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "0df686c24d64da5309006a9993b49346de013b76",
+      "tip": "42d0a8e92cdda50ab64e6f392a2ff53b19f18303",
+      "at": "2026-12-11T02:31:58.057Z",
+      "exitCode": 0,
+      "outputBytes": 5401
+    }
+  ]
+}

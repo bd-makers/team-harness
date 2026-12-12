@@ -341,3 +341,301 @@ test('codex P2: workspace 사이로 파일을 옮기면(rename) 원본 workspace
     assert.deepEqual(await ran(dir), ['web', 'pkg']);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+// --- commandOptions: 변경 glob(changed)·기록된 기준선(baseline) — gate-commit-baseline ---
+// 가짜 진단 명령: out.txt를 stdout으로 내고 code.txt의 exit로 끝난다(bodoc4 yarn+tsc 출력 흉내).
+const FAKE = 'node fake.cjs';
+const FAKE_SRC = "const fs=require('fs');process.stdout.write(fs.readFileSync('out.txt','utf8'));process.exit(Number(fs.readFileSync('code.txt','utf8')))";
+// node 프리셋과 같은 모양의 데이터 — 코드는 이 정규식의 뜻을 모른다(D11).
+const BASELINE = {
+  file: '.harness/baselines/tsc.txt',
+  match: ['^.+\\(\\d+,\\d+\\): error TS\\d+: ', '^error TS\\d+: '],
+  normalize: [['\\(\\d+,\\d+\\)', '']],
+};
+const BANNER = ['yarn run v1.22.22', '$ /Users/someone/app/node_modules/.bin/tsc --noEmit'];
+const FOOTER = ['error Command failed with exit code 2.', 'info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.'];
+const A1 = "src/a.ts(10,5): error TS2322: Type 'x' is not assignable.";
+const A2 = "src/a.ts(20,5): error TS2322: Type 'x' is not assignable.";
+const B1 = "src/b.ts(3,1): error TS7006: Parameter 'p' implicitly has an 'any' type.";
+const KEYS = ["src/a.ts: error TS2322: Type 'x' is not assignable.", "src/a.ts: error TS2322: Type 'x' is not assignable.", "src/b.ts: error TS7006: Parameter 'p' implicitly has an 'any' type."];
+
+async function fakeFixture({ lines, code = 2, baseline = KEYS, options = { [FAKE]: { baseline: BASELINE } }, commit = [FAKE] } = {}) {
+  const dir = await fixture({ commit, commandOptions: options });
+  await writeFile(join(dir, 'fake.cjs'), FAKE_SRC);
+  await setOutput(dir, lines ?? [...BANNER, A1, '  continuation of a.ts', A2, B1, ...FOOTER, 'Done in 7.91s.'], code);
+  if (baseline) {
+    await mkdir(join(dir, '.harness/baselines'), { recursive: true });
+    await writeFile(join(dir, BASELINE.file), baseline.map(l => `${l}\n`).join(''));
+  }
+  return dir;
+}
+const setOutput = async (dir, lines, code) => {
+  await writeFile(join(dir, 'out.txt'), lines.map(l => `${l}\n`).join(''));
+  await writeFile(join(dir, 'code.txt'), String(code));
+};
+const systemMessage = r => JSON.parse(r.logs[0]).systemMessage;
+
+test('commandOptions S1: changed glob에 맞는 변경이 없으면 건너뛰고, 맞거나 HEAD가 없으면 실행한다', async () => {
+  const cmd = mark('tsc');
+  const gates = { commit: [cmd], commandOptions: { [cmd]: { changed: ['*.ts'] } } };
+  const cases = [
+    [{ 'README.md': 'docs only' }, {}, []],
+    [{ 'apps/web/src/a.ts': 'changed' }, {}, ['tsc']],
+    [{ 'packages/ui/src/new.ts': 'untracked' }, {}, ['tsc']],
+    [{}, { commitFirst: false }, ['tsc']],
+  ];
+  for (const [after, opts, expected] of cases) {
+    const dir = await gitFixture(gates, after, opts);
+    try {
+      const r = await capture(() => gate(dir, ['commit']));
+      assert.equal(r.exitCode, undefined, r.errs);
+      assert.deepEqual(await ran(dir), expected, JSON.stringify(after));
+      if (!expected.length) {
+        assert.match(r.errs, /건너뜀 — changed glob에 맞는 변경 없음/);
+        assert.match(systemMessage(r), /선언 0개 실행 · 건너뜀 1개\(변경 없음\)/);
+      } else {
+        assert.doesNotMatch(systemMessage(r), /건너뜀/);
+      }
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }
+  // 슬래시가 있는 glob은 gate format과 같이 저장소 상대 경로에 맞춘다.
+  const slashed = { commit: [cmd], commandOptions: { [cmd]: { changed: ['packages/**/*.ts'] } } };
+  for (const [after, expected] of [[{ 'apps/web/src/a.ts': 'x' }, []], [{ 'packages/ui/src/b.ts': 'y' }, ['tsc']]]) {
+    const dir = await gitFixture(slashed, after);
+    try {
+      await capture(() => gate(dir, ['commit']));
+      assert.deepEqual(await ran(dir), expected, JSON.stringify(after));
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }
+});
+
+test('commandOptions: 객체(workspace) 모양에서는 selectByChange가 고른 뒤 changed를 적용한다', async () => {
+  const gates = {
+    commit: { 'apps/web': [mark('web-tsc'), mark('web-test')] },
+    commandOptions: { [mark('web-tsc')]: { changed: ['*.ts'] } },
+  };
+  const dir = await gitFixture(gates, { 'apps/web/notes.md': 'x' });
+  try {
+    const r = await capture(() => gate(dir, ['commit']));
+    assert.equal(r.exitCode, undefined, r.errs);
+    assert.deepEqual(await ran(dir), ['web-test']);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('commandOptions S2: 기준선 안의 실패는 줄 이동·머리말과 무관하게 통과한다', async () => {
+  const dir = await fakeFixture({ lines: [...BANNER, A2.replace('20,5', '42,7'), B1.replace('3,1', '9,9'), A1.replace('10,5', '11,5'), ...FOOTER, 'Done in 0.48s.'] });
+  try {
+    const r = await capture(() => gate(dir, ['commit']));
+    assert.equal(r.exitCode, undefined, r.errs);
+    assert.equal(r.logs.length, 1, 'stdout은 JSON 한 줄뿐');
+    assert.match(systemMessage(r), /선언 1개 실행\(node fake\.cjs\) · 기준선 통과 3줄 ·/);
+    assert.doesNotMatch(systemMessage(r), /축소/);
+    assert.doesNotMatch(r.errs, /continuation|yarn run/, '통과한 명령의 출력은 흘리지 않는다');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('commandOptions: 기준선 진단이 사라지면 통과하며 축소 가능한 줄 수를 알린다(exit 0 포함)', async () => {
+  for (const [lines, code, shrink] of [[[...BANNER, A1, B1], 2, 1], [[...BANNER, 'Done in 1.00s.'], 0, 3]]) {
+    const dir = await fakeFixture({ lines, code });
+    try {
+      const r = await capture(() => gate(dir, ['commit']));
+      assert.equal(r.exitCode, undefined, r.errs);
+      assert.match(systemMessage(r), new RegExp(`기준선 축소 가능 ${shrink}줄`));
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }
+});
+
+test('commandOptions S3: 기준선에 없는 줄(개수 초과 포함)만 보여 주며 막는다', async () => {
+  const NEW = "src/c.ts(1,1): error TS2304: Cannot find name 'q'.";
+  const A3 = "src/a.ts(30,5): error TS2322: Type 'x' is not assignable.";
+  for (const [extra, label] of [[NEW, '새 진단'], [A3, '같은 진단 한 번 더']]) {
+    const dir = await fakeFixture({ lines: [...BANNER, A1, A2, B1, extra, ...FOOTER] });
+    try {
+      const r = await capture(() => gate(dir, ['commit']));
+      assert.equal(r.exitCode, 2, label);
+      assert.deepEqual(r.logs, []);
+      assert.match(r.errs, /커밋 게이트 실패: node fake\.cjs \(exit 2\) — 기준선\(\.harness\/baselines\/tsc\.txt\)에 없는 진단 1줄/);
+      const shown = r.errs.split('\n').filter(l => /error TS\d+/.test(l));
+      assert.equal(shown.length, 1, `${label}: 신규 줄 하나만 보인다\n${r.errs}`);
+      if (extra === NEW) {
+        assert.equal(shown[0].trim(), NEW);
+        assert.doesNotMatch(r.errs, /src\/b\.ts/);
+      } else {
+        assert.match(shown[0], /src\/a\.ts\(\d+,5\): error TS2322/, '위치가 있는 원래 줄로 보여 준다');
+      }
+      assert.doesNotMatch(r.errs, /gate baseline/, '차단 안내는 기준선 재기록을 권하지 않는다(D-5)');
+      assert.doesNotMatch(r.errs, /yarn run|continuation/);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }
+  const many = Array.from({ length: 60 }, (_, i) => `src/n${i}.ts(1,1): error TS1005: ';' expected.`);
+  const dir = await fakeFixture({ lines: [...BANNER, ...many] });
+  try {
+    const r = await capture(() => gate(dir, ['commit']));
+    assert.equal(r.exitCode, 2);
+    assert.match(r.errs, /없는 진단 60줄/);
+    assert.equal(r.errs.split('\n').filter(l => /error TS1005/.test(l)).length, 50);
+    assert.match(r.errs, /… 외 10줄/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('commandOptions S4: 귀속 불가 실패와 기준선 파일 없음은 오늘처럼 막는다', async () => {
+  // 진단 줄 없이 실패(크래시): 출력 끝부분과 함께 막는다. 기준선 파일은 그대로다.
+  const crash = await fakeFixture({ lines: [...BANNER, 'TypeError: cannot read properties of undefined', '    at main (tsc.js:1:1)'], code: 1 });
+  try {
+    const r = await capture(() => gate(crash, ['commit']));
+    assert.equal(r.exitCode, 2);
+    assert.match(r.errs, /TypeError: cannot read properties of undefined/);
+    assert.match(r.errs, /커밋 게이트 실패: node fake\.cjs \(exit 1\) — 기준선과 비교할 진단 줄이 없습니다/);
+    assert.doesNotMatch(r.errs, /gate baseline/);
+    assert.equal(await readFile(join(crash, BASELINE.file), 'utf8'), KEYS.map(l => `${l}\n`).join(''));
+  } finally { await rm(crash, { recursive: true, force: true }); }
+
+  // 신호로 죽으면 출력이 잘렸을 수 있으므로 기준선 안의 줄뿐이어도 막는다.
+  const killed = await fakeFixture({ commit: ['node fake.cjs; kill -9 $$'], options: { 'node fake.cjs; kill -9 $$': { baseline: BASELINE } }, lines: [A1], code: 0 });
+  try {
+    const r = await capture(() => gate(killed, ['commit']));
+    assert.equal(r.exitCode, 2);
+    assert.match(r.errs, /신호로 종료됐습니다\(SIGKILL\)/);
+  } finally { await rm(killed, { recursive: true, force: true }); }
+
+  // 기준선 파일이 없으면 baseline 선언이 없는 것과 같은 판정·같은 안내다. 게이트는 파일을 만들지 않는다.
+  const missing = await fakeFixture({ baseline: null });
+  const plain = await fakeFixture({ baseline: null, options: {} });
+  try {
+    const a = await capture(() => gate(missing, ['commit']));
+    const b = await capture(() => gate(plain, ['commit']));
+    assert.equal(a.exitCode, 2);
+    assert.equal(a.errs, b.errs);
+    assert.match(a.errs, /커밋 게이트 실패: node fake\.cjs \(exit 2\)\n   커밋을 중단합니다\./);
+    assert.equal(await exists(join(missing, BASELINE.file)), false);
+    assert.equal(await exists(join(missing, '.harness/baselines')), false);
+  } finally {
+    await rm(missing, { recursive: true, force: true });
+    await rm(plain, { recursive: true, force: true });
+  }
+});
+
+test('commandOptions S5: 형태가 틀린 옵션은 설정 오류, 맞지 않는 키는 무시한다', async () => {
+  const b = extra => ({ [FAKE]: { baseline: { ...BASELINE, ...extra } } });
+  const broken = [
+    'x', [], null, { [FAKE]: 'x' }, { [FAKE]: [] },
+    { [FAKE]: { changed: [] } }, { [FAKE]: { changed: [''] } }, { [FAKE]: { changed: '*.ts' } },
+    { [FAKE]: { baseline: 'x' } }, b({ file: '' }), b({ file: '/abs/tsc.txt' }), b({ file: '../out.txt' }), b({ file: 3 }),
+    b({ match: [] }), b({ match: ['('] }), b({ match: 'x' }),
+    b({ normalize: [['(', '']] }), b({ normalize: [['x']] }), b({ normalize: [['', 'y']] }), b({ normalize: 'x' }),
+    { [FAKE]: { baseline: BASELINE }, other: { baseline: BASELINE } },
+  ];
+  for (const options of broken) {
+    const dir = await fakeFixture({ options });
+    try {
+      const r = await capture(() => gate(dir, ['commit']));
+      assert.equal(r.exitCode, 2, JSON.stringify(options));
+      assert.match(r.errs, /설정 오류: \.harness\/gates\.json 의 commandOptions/, JSON.stringify(options));
+      assert.doesNotMatch(r.errs, /\n\s+at /, '스택 트레이스를 노출하지 않는다');
+      assert.doesNotMatch(r.errs, /gate baseline/);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }
+  // 키가 commit 명령과 글자까지 같지 않으면 옵션이 없는 것처럼 오늘대로 판정한다(실패는 실패, 통과는 통과).
+  for (const [code, exitCode] of [[2, 2], [0, undefined]]) {
+    const dir = await fakeFixture({ code, options: { 'node fake.cjs ': { baseline: BASELINE }, 'node  fake.cjs': { changed: ['*.nope'] } } });
+    try {
+      const r = await capture(() => gate(dir, ['commit']));
+      assert.equal(r.exitCode, exitCode, r.errs);
+      if (exitCode) assert.match(r.errs, /커밋 게이트 실패: node fake\.cjs \(exit 2\)\n/);
+      else assert.match(systemMessage(r), /선언 1개 실행\(node fake\.cjs\) · 이 머신 환경 기준/);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }
+});
+
+test('commandOptions S6: gate baseline은 정규화 다중집합을 기록하고 귀속 불가면 거부한다', async () => {
+  const dir = await fakeFixture({ baseline: null, lines: [...BANNER, B1, A2, A1, ...FOOTER, 'Done in 7.91s.'] });
+  try {
+    const r = await capture(() => gate(dir, ['baseline']));
+    assert.equal(r.exitCode, undefined, r.errs);
+    assert.equal(await readFile(join(dir, BASELINE.file), 'utf8'), [...KEYS].sort().map(l => `${l}\n`).join(''));
+    assert.match(r.logs.join('\n'), /^\.harness\/baselines\/tsc\.txt: 3줄 \(이전 0줄, \+3 −0\)$/m);
+
+    // 한 줄이 사라지고 한 줄이 생기면 증감을 따로 센다. 기록한 기준선으로 게이트가 통과한다.
+    await setOutput(dir, [...BANNER, A1, B1, "src/c.ts(1,1): error TS2304: Cannot find name 'q'."], 2);
+    const again = await capture(() => gate(dir, ['baseline']));
+    assert.match(again.logs.join('\n'), /tsc\.txt: 3줄 \(이전 3줄, \+1 −1\)/);
+    const pass = await capture(() => gate(dir, ['commit']));
+    assert.equal(pass.exitCode, undefined, pass.errs);
+
+    // 진단 줄 없이 실패하면 기록하지 않고 exit 1 — 크래시를 빈 기준선으로 굳히지 않는다.
+    const before = await readFile(join(dir, BASELINE.file), 'utf8');
+    await setOutput(dir, [...BANNER, 'Segmentation fault'], 1);
+    const crash = await capture(() => gate(dir, ['baseline']));
+    assert.equal(crash.exitCode, 1);
+    assert.match(crash.errs, /match에 맞는 줄이 0개입니다/);
+    assert.equal(await readFile(join(dir, BASELINE.file), 'utf8'), before);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+
+  // 명령이 없으면(127) 기록하지 않고 exit 1. 여러 명령 중 하나라도 실패하면 아무것도 쓰지 않는다.
+  const opts = { [FAKE]: { baseline: BASELINE }, 'no-such-cmd-xyz': { baseline: { ...BASELINE, file: '.harness/baselines/other.txt' } } };
+  const missing = await fakeFixture({ baseline: null, commit: [FAKE, 'no-such-cmd-xyz'], options: opts });
+  try {
+    const r = await capture(() => gate(missing, ['baseline']));
+    assert.equal(r.exitCode, 1);
+    assert.match(r.errs, /명령을 찾을 수 없습니다 — no-such-cmd-xyz/);
+    assert.equal(await exists(join(missing, BASELINE.file)), false);
+  } finally { await rm(missing, { recursive: true, force: true }); }
+
+  // baseline이 선언된 commit 명령이 없거나 gates.json이 없으면 exit 1.
+  for (const options of [{}, { 'not-in-commit': { baseline: BASELINE } }]) {
+    const none = await fakeFixture({ baseline: null, options });
+    try {
+      const r = await capture(() => gate(none, ['baseline']));
+      assert.equal(r.exitCode, 1, JSON.stringify(options));
+      assert.match(r.errs, /baseline 이 선언된 것이 없습니다/);
+    } finally { await rm(none, { recursive: true, force: true }); }
+  }
+  const empty = await fixture();
+  try {
+    const r = await capture(() => gate(empty, ['baseline']));
+    assert.equal(r.exitCode, 1);
+    assert.match(r.errs, /gates\.json 이 없습니다/);
+  } finally { await rm(empty, { recursive: true, force: true }); }
+});
+
+test('gate suggest --yes: tsc 제안의 commandOptions를 기록하고 게이트가 그 설정을 받아들인다, 덮어쓸 때 기존 키를 알린다', async () => {
+  const dir = await fixture({ commit: ['custom'], commandOptions: { custom: { changed: ['*.md'] } } });
+  try {
+    await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'x' }));
+    await writeFile(join(dir, 'tsconfig.json'), '{}');
+    const r = await capture(() => gate(dir, ['suggest'], { yes: true }));
+    assert.equal(r.exitCode, undefined, r.errs);
+    assert.match(r.logs.join('\n'), /현재 commit: \["custom"\] · 현재 commandOptions 키: \["custom"\]/);
+    const gates = JSON.parse(await readFile(join(dir, '.harness/gates.json'), 'utf8'));
+    assert.deepEqual(gates.commit, ['npx tsc --noEmit']);
+    assert.deepEqual(Object.keys(gates.commandOptions), ['npx tsc --noEmit']);
+    // 프리셋 기본값이 게이트의 형태 검증을 통과한다: 기준선 파일이 없으니 명령을 그대로 돌려 판정한다.
+    await writeFile(join(dir, '.harness/gates.json'), JSON.stringify({ ...gates, commit: ['node -e ""'], commandOptions: { 'node -e ""': gates.commandOptions['npx tsc --noEmit'] } }));
+    const c = await capture(() => gate(dir, ['commit']));
+    assert.equal(c.exitCode, undefined, c.errs);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('commandOptions 리뷰 P3-2: 개행 없이 끝난 stdout의 마지막 줄과 stderr 첫 줄을 합치지 않는다', async () => {
+  const dir = await fakeFixture({ commit: ['node split.cjs'], options: { 'node split.cjs': { baseline: BASELINE } }, baseline: [KEYS[0]] });
+  try {
+    // stdout은 기준선 안의 진단으로 개행 없이 끝나고, stderr 첫 줄은 진단이 아닌 꼬리말이다.
+    await writeFile(join(dir, 'split.cjs'), `process.stdout.write(${JSON.stringify(A1)});process.stderr.write('error Command failed.\\n');process.exit(2)`);
+    const r = await capture(() => gate(dir, ['commit']));
+    assert.equal(r.exitCode, undefined, r.errs);
+    assert.match(systemMessage(r), /기준선 통과 1줄/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('commandOptions 리뷰 P3-3: gate baseline은 기존 기준선을 하나라도 못 읽으면 어느 파일도 쓰지 않는다', async () => {
+  const other = '.harness/baselines/other.txt';
+  const opts = { [FAKE]: { baseline: BASELINE }, 'node fake.cjs # 2': { baseline: { ...BASELINE, file: other } } };
+  const dir = await fakeFixture({ baseline: ['old'], commit: [FAKE, 'node fake.cjs # 2'], options: opts });
+  try {
+    await mkdir(join(dir, other));   // 디렉터리라 읽기가 EISDIR로 실패한다
+    const r = await capture(() => gate(dir, ['baseline']));
+    assert.equal(r.exitCode, 1);
+    assert.match(r.errs, /other\.txt 을 읽지 못했습니다 — EISDIR \(아무것도 기록하지 않았습니다\)/);
+    assert.equal(await readFile(join(dir, BASELINE.file), 'utf8'), 'old\n', '앞 파일도 그대로다');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

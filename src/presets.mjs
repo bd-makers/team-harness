@@ -197,10 +197,16 @@ async function evaluate(preset, dir, vars, { unattended, signals, tag = '', wrap
     if (item.when) signals.add(tag + JSON.stringify(item.when));
     return true;
   };
-  const commit = [], format = {}, deferred = [];
+  const commit = [], format = {}, deferred = [], commandOptions = {};
   for (const item of preset.commit ?? []) {
     const t = await take(item);
-    if (t) commit.push(wrap(fill(item.run)));
+    if (t) {
+      const cmd = wrap(fill(item.run));
+      commit.push(cmd);
+      // Copied as data under the filled command string: which files and output lines matter is the preset's.
+      const opt = Object.fromEntries(['changed', 'baseline'].filter(k => item[k] !== undefined).map(k => [k, item[k]]));
+      if (Object.keys(opt).length) commandOptions[cmd] = opt;
+    }
     else if (t === null) deferred.push(label + wrap(fill(item.run)));
   }
   for (const item of preset.format ?? []) {
@@ -208,7 +214,7 @@ async function evaluate(preset, dir, vars, { unattended, signals, tag = '', wrap
     if (t) format[item.glob] = item.run.map(fill);
     else if (t === null) deferred.push(`${label}format ${item.glob} → ${item.run.map(fill).join(' ; ')}`);
   }
-  return { commit, format, deferred };
+  return { commit, format, deferred, commandOptions };
 }
 
 // turbo·nx compute the affected set themselves; which tool and which task names exist is
@@ -252,10 +258,13 @@ export async function buildProposal(dir, stack, { unattended = false, shape = nu
   const opts = { unattended, signals };
   const workspaces = shape && shape.shape !== 'single' ? shape.workspaces : null;
 
+  // commandOptions ride along only here: workspace and delegate shapes get none (keys there would
+  // name `cd <ws> && …` commands and per-workspace baseline files nobody has designed yet).
+  // They are not signals, so the fingerprint — and doctor's drift check — is what it was without them.
   if (!workspaces) {
-    const { commit, format, deferred } = await evaluate(preset, dir, vars, opts);
+    const { commit, format, deferred, commandOptions } = await evaluate(preset, dir, vars, opts);
     const fingerprint = { preset: preset.id, pm, ...(shape ? { shape: 'single' } : {}), signals: [...signals].sort() };
-    return { commit, format, fingerprint, deferred };
+    return { commit, format, fingerprint, deferred, ...(Object.keys(commandOptions).length ? { commandOptions } : {}) };
   }
 
   const fingerprint = () => ({
@@ -291,17 +300,24 @@ export async function buildProposal(dir, stack, { unattended = false, shape = nu
 }
 
 // The whole file is harness-owned — callers decide whether replacing it is allowed.
-export async function applyProposal(targetDir, { commit, format, fingerprint }) {
+export async function applyProposal(targetDir, { commit, format, fingerprint, commandOptions }) {
   await mkdir(join(targetDir, '.harness'), { recursive: true });
-  await writeFile(join(targetDir, GATES_REL), `${JSON.stringify({ commit, format, fingerprint }, null, 2)}\n`);
+  const gates = { commit, format, fingerprint, ...(commandOptions && Object.keys(commandOptions).length ? { commandOptions } : {}) };
+  await writeFile(join(targetDir, GATES_REL), `${JSON.stringify(gates, null, 2)}\n`);
 }
 
-export function describeProposal({ commit, format, fingerprint, deferred = [] }) {
+export function describeProposal({ commit, format, fingerprint, deferred = [], commandOptions = {} }) {
   const shapeNote = fingerprint.shape ? `, 모양: ${fingerprint.shape}` : '';
   const lines = [`커밋 게이트 제안 (프리셋: ${fingerprint.preset}, 패키지 매니저: ${fingerprint.pm}${shapeNote}) → ${GATES_REL}`];
   if (Array.isArray(commit)) for (const c of commit) lines.push(`  commit: ${c}`);
   else for (const [key, cmds] of Object.entries(commit)) for (const c of cmds) lines.push(`  commit [${key}]: ${c}`);
   for (const [glob, cmds] of Object.entries(format)) lines.push(`  format: ${glob} → ${cmds.join(' ; ')}`);
+  for (const [cmd, opt] of Object.entries(commandOptions)) {
+    const parts = [];
+    if (opt.changed) parts.push(`바뀐 파일이 ${opt.changed.join(' ')} 에 맞을 때만 실행`);
+    if (opt.baseline) parts.push(`기준선 ${opt.baseline.file} 이 있으면 그 밖의 진단 줄만 실패`);
+    lines.push(`  commandOptions [${cmd}]: ${parts.join(' · ')}`);
+  }
   if (lines.length === 1) lines.push('  (제안할 명령 없음 — 게이트는 아무것도 실행하지 않습니다)');
   if (deferred.length) {
     lines.push('  추가 제안 (확인 필요 — 예전 훅에 없던 명령이라 자동 기록하지 않음, `harness-team gate suggest`로 검토):');
