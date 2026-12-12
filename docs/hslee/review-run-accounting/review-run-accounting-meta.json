@@ -1,0 +1,28 @@
+{
+  "user": "hslee",
+  "task": "review-run-accounting",
+  "created": "2026-12-12",
+  "firstActivatedAt": "2026-12-12T06:16:17.098Z",
+  "baseSha": "9994397d42eb2ae87c39fc77829c11f89c0af151",
+  "status": "open",
+  "closedAt": null,
+  "forcedAt": null,
+  "forcedIssues": null,
+  "reviews": [
+    {
+      "kind": "claude",
+      "engine": "claude",
+      "model": null,
+      "scope": "worktree",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "c5258f9cd6627adf7cd5666373684c4bbbe6fa47",
+      "tip": "9994397d42eb2ae87c39fc77829c11f89c0af151",
+      "at": "2026-12-12T06:36:36.050Z",
+      "exitCode": 0,
+      "outputBytes": 4258,
+      "durationMs": 79710,
+      "sessionId": "b7c45574-2638-4d46-a905-077d3fe09c2f",
+      "costUsd": 0.9071781000000001
+    }
+  ]
+}

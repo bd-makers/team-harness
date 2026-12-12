@@ -428,9 +428,11 @@ function run(cmd, args, { cwd }) {
 
 // 엔진 runner 표 — commands/harness-review.md 그대로(pin 테스트). model 이 null 이면 모델 인자를 넣지 않는다 —
 // 모델을 고르지 않은 실행의 argv 는 이 기능 이전과 바이트 단위로 같다. 값은 `modelIssue` 를 통과한 것만 온다.
+// claude 는 `--output-format json` 으로 돌린다 — 리뷰 본문은 `result` 에, 세션 id·비용 추정치는 같은 객체에 온다.
+// text 출력에는 둘 다 없어 리뷰 한 회의 비용을 기록할 길이 없었다(2026-12-12 harness-audit, Opus 5.5 대상).
 export function engineArgv(engine, { prompt, model = null }) {
   if (engine === 'codex') return ['exec', '--sandbox', 'read-only', ...(model ? ['-m', model] : []), prompt];
-  if (engine === 'claude') return ['-p', '--permission-mode', 'plan', ...(model ? ['--model', model] : []), prompt];
+  if (engine === 'claude') return ['-p', '--permission-mode', 'plan', '--output-format', 'json', ...(model ? ['--model', model] : []), prompt];
   throw new Error(`engineArgv: argv 를 만드는 엔진이 아님 — ${engine}`);
 }
 
@@ -440,9 +442,26 @@ export async function runEngine({ engine, command, prompt, model = null, targetD
   return run('sh', ['-c', command.split('{prompt}').join(posixSingleQuote(prompt))], { cwd: targetDir });
 }
 
-function stderrTail(stderr, n = 20) {
-  const lines = stderr.trimEnd().split('\n').filter(l => l.length);
+function tailLines(text, n = 20) {
+  const lines = text.trimEnd().split('\n').filter(l => l.length);
   return lines.slice(-n);
+}
+
+// claude `--output-format json` 결과 → 리뷰 본문 + 기록할 실행 정보 + 실행 오류 여부. 문서가 보장한 필드(`result`·
+// `session_id`·`total_cost_usd`)와 `is_error`만 읽는다 — `is_error` 는 tests/sim 이 같은 판정(`!json?.is_error`)에 쓰는 선례가
+// 있고 2026-12-12 실측 결과에도 있다. exit 0 이어도 `is_error: true` 면 그 `result` 는 오류 문장이지 리뷰가 아니다(리뷰 P2).
+// JSON 이 아니거나 `result` 가 문자열이 아니면 stdout 을 그대로 본문으로 쓴다 — 종전(text 출력)과 같은 결과라 파싱 실패가
+// 리뷰를 잃게 하지 않는다. 비용은 CLI 의 클라이언트 측 추정치다.
+export function unwrapClaudeJson(stdout) {
+  let parsed;
+  try { parsed = JSON.parse(stdout); } catch { return { text: stdout, accounting: {}, isError: false }; }
+  if (!parsed || typeof parsed !== 'object') return { text: stdout, accounting: {}, isError: false };
+  const isError = parsed.is_error === true;
+  if (typeof parsed.result !== 'string') return { text: stdout, accounting: {}, isError };
+  const accounting = {};
+  if (typeof parsed.session_id === 'string') accounting.sessionId = parsed.session_id;
+  if (typeof parsed.total_cost_usd === 'number') accounting.costUsd = parsed.total_cost_usd;
+  return { text: parsed.result, accounting, isError };
 }
 
 // scope 오류의 retry 는 원인 종류(`resolveScope` 의 errorKind)로 고른다. 한 문장으로 두었더니 `--scope worktree --base <없는 ref>`
@@ -648,16 +667,24 @@ export async function runReview(ctx, deps = {}) {
   const prompt = withReviewSessionFacts({ engine, prompt: built, promptText });
 
   let result;
+  const startedAt = Date.now();
   try {
     result = await (deps.runEngine || runEngine)({ engine, command, prompt, model: resolved.model, targetDir: ctx.targetDir });
   } catch (err) {
     result = { exitCode: 1, stdout: '', stderr: err.message };
   }
+  const durationMs = Date.now() - startedAt;
 
-  // 실패한 실행은 증거가 아니다 — meta 도 artifact 도 건드리지 않는다.
-  if (result.exitCode !== 0) {
-    return emitError(json, `${engine} 이 exit ${result.exitCode} 로 끝남`, buildErrorPacket({
-      cause: [`${engine} exit ${result.exitCode}`, ...stderrTail(result.stderr).map(l => `stderr: ${l}`)],
+  // claude 는 json 봉투로 온다 — 이후 실패 원인·빈 출력 판정·바이트 수·artifact 는 봉투가 아니라 리뷰 본문을 본다.
+  const { text: output, accounting, isError } = engine === 'claude' ? unwrapClaudeJson(result.stdout) : { text: result.stdout, accounting: {}, isError: false };
+
+  // 실패한 실행은 증거가 아니다 — meta 도 artifact 도 건드리지 않는다. claude 의 `is_error: true` 는 exit 0 이어도 실패다.
+  // 원인은 stdout 에도 있다: claude -p 는 실행 중 실패(인증 없음 등)를 stdout 에 결과로 찍는다(Claude Code headless 문서).
+  // stderr 만 보이면 작성 세션은 원인 없는 "exit 1" 만 받는다(2026-12-12 harness-audit F5). 엔진을 가리지 않는다.
+  if (result.exitCode !== 0 || isError) {
+    const how = result.exitCode !== 0 ? `exit ${result.exitCode}` : 'exit 0 · is_error: true';
+    return emitError(json, `${engine} 이 ${how} 로 끝남`, buildErrorPacket({
+      cause: [`${engine} ${how}`, ...tailLines(output).map(l => `stdout: ${l}`), ...tailLines(result.stderr).map(l => `stderr: ${l}`)],
       retry: '원인을 해소한 뒤 같은 명령을 다시 실행',
       alternatives: ['다른 엔진을 명시한다: `harness-team review claude`'],
       safeDefault: '증거는 기록되지 않았다 — meta.reviews 와 artifact 는 그대로다',
@@ -668,9 +695,9 @@ export async function runReview(ctx, deps = {}) {
   // 빈 출력은 증거가 아니다 — exit 0 만 보면 "아무것도 출력하지 않는" 잘못 설정된 custom reviewer 가
   // `verify: required` 를 통과시킨다 (2026-09-11 codex 리뷰 P3). artifact 템플릿 생성보다 **앞**에 둔다:
   // 거부한 실행이 파일을 만들면 아래 safeDefault 가 거짓말이 된다.
-  if (!result.stdout.trim()) {
+  if (!output.trim()) {
     return emitError(json, `${engine} 이 exit 0 이지만 출력이 비어 있음`, buildErrorPacket({
-      cause: [`${engine} stdout 0 B (공백만) — 리뷰 내용이 없는 실행은 증거로 치지 않는다`, ...stderrTail(result.stderr).map(l => `stderr: ${l}`)],
+      cause: [`${engine} stdout 0 B (공백만) — 리뷰 내용이 없는 실행은 증거로 치지 않는다`, ...tailLines(result.stderr).map(l => `stderr: ${l}`)],
       retry: '엔진이 stdout 으로 리뷰를 내도록 설정을 고친 뒤 다시 실행 (custom 은 .harness/reviewers.json 의 command 확인)',
       alternatives: ['다른 엔진을 명시한다: `harness-team review claude`'],
       safeDefault: '증거는 기록되지 않았다 — meta.reviews 와 artifact 는 그대로다',
@@ -684,13 +711,13 @@ export async function runReview(ctx, deps = {}) {
   const artifactPath = taskFilePath(ctx.targetDir, user, task, 'artifact.md');
   if (!(await exists(artifactPath))) await writeText(artifactPath, taskArtifactTemplate(task));
 
-  const outputBytes = Buffer.byteLength(result.stdout, 'utf8');
+  const outputBytes = Buffer.byteLength(output, 'utf8');
   // git scope 는 base·mergeBase 를 항상 둘 다 남긴다 — mergeBase..tip(+ worktree 면 그 시점 미커밋)이 리뷰 범위의 사후 증명이다
   // (base ref 는 움직이고 머지 뒤 merge-base 는 재계산할 수 없다). degrade 는 null 이지 생략이 아니다: 두 키가 없는 worktree
   // 항목은 "넓어지기 전의 과거 기록(미커밋만)"의 표지라 겹치면 안 된다. task-docs 는 git 범위가 아니라 넣지 않는다.
   const range = scope === 'task-docs' ? {} : { base: base ?? null, mergeBase: mergeBase ?? null };
   // model 은 null 이지 생략이 아니다 — null 은 엔진 기본 모델, 키 없음은 이 필드 이전의 기록이다(base·mergeBase 선례).
-  const entry = { kind, engine, model: resolved.model, scope, ...range, tip, at, exitCode: 0, outputBytes, ...(rubric !== undefined ? { rubric } : {}) };
+  const entry = { kind, engine, model: resolved.model, scope, ...range, tip, at, exitCode: 0, outputBytes, durationMs, ...accounting, ...(rubric !== undefined ? { rubric } : {}) };
 
   // meta 에 `reviews` 키가 있는 task(새 템플릿)만 meta 에 쓴다 — 가드의 verify 정본이고, artifact
   // 쓰기가 실패해도 증거는 남도록 먼저 쓴다. 키가 없는 구 task 에는 키를 **만들지 않는다**: 여기서
@@ -703,7 +730,7 @@ export async function runReview(ctx, deps = {}) {
   if (cliOwned) {
     await writeTaskMeta(ctx.targetDir, user, task, { ...meta, user, task, reviews: [...meta.reviews, entry] });
   }
-  const block = renderReviewBlock({ ...entry, output: result.stdout });
+  const block = renderReviewBlock({ ...entry, output });
   await writeText(artifactPath, insertReviewBlock(await readFile(artifactPath, 'utf8'), block));
 
   const summary = `${kind} recorded (exit 0, ${outputBytes} B)`;
