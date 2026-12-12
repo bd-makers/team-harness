@@ -10,7 +10,7 @@ claude 엔진 리뷰어의 템플릿 프롬프트 앞에 세션 사실 한 줄�
 - [x] `commands/harness-review.md` claude 절 노트, `CHANGELOG.md` Unreleased 한 줄
 - [x] `npm run test` 전체 통과
 - [x] 리뷰(`harness-team review`) 기록·판별
-- [ ] ship 완료
+- [x] ship 완료
 
 ## Ontology 변경 로그
 *개념이 새로 정의되거나 의미가 바뀌면 한 줄로 기록. spec.md의 Ontology 섹션을 갱신할 트리거가 된다.*
