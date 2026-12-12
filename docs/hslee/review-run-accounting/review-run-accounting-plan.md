@@ -13,7 +13,7 @@ claude 리뷰 실행의 소요 시간·세션·비용을 `meta.reviews`에 남�
 - [x] `npm run test` 전체 통과
 - [x] 실제 `harness-team review claude` 1회 — artifact 본문 모양·meta 세 키 확인, JSON의 usage 필드명을 artifact에 기록(후속 task 입력)
 - [x] 리뷰(`harness-team review`) 기록·판별
-- [ ] ship 완료
+- [x] ship 완료
 
 ## Ontology 변경 로그
 *개념이 새로 정의되거나 의미가 바뀌면 한 줄로 기록. spec.md의 Ontology 섹션을 갱신할 트리거가 된다.*
