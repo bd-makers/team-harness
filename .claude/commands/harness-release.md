@@ -11,8 +11,9 @@ bump/검증/복사 로직은 모두 CLI(`harness-team release`)가 소유한다 
 ## ⚠️ 안전 규칙
 
 - **항상 `--dry-run`을 먼저** 실행해 계획을 검토한 뒤 실제 적용한다.
-- **Claude Code가 실행 중일 때 실제 적용하지 않는다** — `installed_plugins.json`에 대한
-  쓰기가 라이브 세션과 경쟁(race)할 수 있다. 가능하면 **Claude Code를 종료한 뒤** 실행한다.
+- **가급적 Claude Code를 종료한 뒤 실제 적용한다** — `installed_plugins.json`에 대한
+  쓰기가 라이브 세션과 경쟁(race)할 수 있다. dry-run이 실행 중인 Claude Code를 알리면
+  사용자에게 그대로 보여 주고, 종료 후 직접 실행할지 이 세션에서 적용할지 사용자가 고른다.
 - CLI는 top-level `installed_plugins.json`의 `version` 정수(파일 스키마 버전)를 **절대 건드리지 않는다**.
   플러그인 버전은 `plugins[key][].version`에만 기록된다.
 - **부분 실패 복구**: 매니페스트는 bump됐는데 캐시/installed 동기화 전에 중단됐다면,
