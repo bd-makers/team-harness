@@ -350,4 +350,9 @@ src/foo.ts: error TS2339: Property 'nope' does not exist on type 'typeof import(
 - `node bin/harness-team.mjs release --dry-run` → `ⓘ release (dry-run): 0.59.0 → 0.59.1 — 변경 없음`, exit 0.
 - `node bin/harness-team.mjs pr-check` → `✓ pr-check HEAD: Peter/gate-commit-baseline`, exit 0.
 
+**codex 리뷰(리뷰 권장 E) — 못 했습니다.** 커밋 `c428dcf`·`6f90355` 뒤 `node bin/harness-team.mjs review codex < /dev/null`(codex-cli 0.136.0)이
+`✗ review: codex 이 exit 1 로 끝남`으로 끝났습니다. 원인은 `ERROR: Your access token could not be refreshed. Please log out and sign in again.`
+(`401 Unauthorized`)입니다 — `codex login status`는 `Logged in using ChatGPT`였지만 토큰 갱신이 실패했습니다. CLI 안내대로 증거는 기록되지 않았고(meta.reviews·artifact 그대로),
+다시 로그인은 사용자 몫이라 하지 않았습니다. vendor가 다른 시각은 아직 없습니다 — 필요하면 로그인 뒤 같은 명령으로 돌립니다.
+
 ## Learnings

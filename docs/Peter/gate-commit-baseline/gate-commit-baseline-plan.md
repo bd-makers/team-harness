@@ -20,8 +20,8 @@
 - [x] ship 완료
 - [x] PR #210 리뷰 반영(hsleedevelop CHANGES_REQUESTED, 2026-12-14) — 테스트 먼저(`리뷰 A`·`리뷰 C`, spec S8·S9): 진단 키의 저장소 루트 경로 `<root>` 치환(A)·맞지 않는 `commandOptions` 키 경고(C) — `src/commands/gate.mjs`
 - [x] 리뷰 반영 문서 — `docs/decisions.md` D11 정정(B), `CHANGELOG.md` 경로 치환·키 경고·알려진 한계(D), spec In/Out·D-10·Ontology·S8·S9
-- [ ] 리뷰 반영 검증 — 실제 tsc로 두 경로 확인, `npm test`·`doctor`·`release --dry-run`·`scenario check`·`pr-check`·`done`과 최신 main 병합 `npm test`를 명령·출력으로 artifact에 남김
-- [ ] codex 리뷰(리뷰 권장 E) — `node bin/harness-team.mjs review codex`, 결과와 판별을 artifact `## Reviews`에 기록
+- [x] 리뷰 반영 검증 — 실제 tsc로 두 경로 확인, `npm test`·`doctor`·`release --dry-run`·`scenario check`·`pr-check`·`done`과 최신 main 병합 `npm test`를 명령·출력으로 artifact에 남김
+- [x] codex 리뷰(리뷰 권장 E, 선택) — 미실행(이 Mac의 codex 로그인 토큰 만료로 `review codex` exit 1, 다시 로그인은 사용자 몫이라 하지 않음 — artifact `## Reviews`)
 
 ## Ontology 변경 로그
 *개념이 새로 정의되거나 의미가 바뀌면 한 줄로 기록. spec.md의 Ontology 섹션을 갱신할 트리거가 된다.*
