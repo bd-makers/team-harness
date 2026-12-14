@@ -2,8 +2,9 @@
 // The hooks are thin wrappers around these verbs, so no language or package-manager branch
 // lives in hook code (D11); what to run is the developer's confirmed preset proposal.
 import { spawnSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, matchesGlob, normalize, posix, relative, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, matchesGlob, normalize, posix, relative, resolve, sep } from 'node:path';
 import { resolveStack } from '../detect-stack.mjs';
 import { resolveShape } from '../repo-shape.mjs';
 import { loadRenderState } from '../render-state.mjs';
@@ -48,16 +49,19 @@ async function gateCommit(ctx) {
   catch (e) { return block(`설정 오류: ${e.message}`); }
   const files = lazyChangedFiles(ctx.targetDir);
   const commit = gates.commit;
-  let list;
-  if (isCommandList(commit)) list = commit;
-  else if (isCommandMap(commit)) {
+  const all = commitCommands(commit);
+  if (!all) {
+    return block(`설정 오류: ${GATES_REL} 의 commit 은 비어 있지 않은 문자열 배열이거나 {"<디렉터리>": 그런 배열} 객체여야 합니다 — ${CONFIG_HINT}`);
+  }
+  const warning = strayOptionsWarning(all, options);
+  if (warning) console.error(warning);
+  let list = commit;
+  if (isCommandMap(commit)) {
     list = selectByChange(commit, files);
     if (!list.length) {
       console.error('ℹ️ 바뀐 workspace 없음 — 커밋 게이트에서 실행할 목록이 없습니다.');
       return;
     }
-  } else {
-    return block(`설정 오류: ${GATES_REL} 의 commit 은 비어 있지 않은 문자열 배열이거나 {"<디렉터리>": 그런 배열} 객체여야 합니다 — ${CONFIG_HINT}`);
   }
   console.error(`🔍 커밋 전 검증 실행 중... (${list.length}개)`);
   const ran = [], skipped = [];
@@ -117,7 +121,7 @@ async function gateCommit(ctx) {
     accepted && `기준선 통과 ${accepted}줄`,
     shrinkable && `기준선 축소 가능 ${shrinkable}줄(기준선에만 있고 지금은 없는 진단)`,
   ].filter(Boolean).map(n => ` · ${n}`).join('');
-  console.log(JSON.stringify({ systemMessage: `✅ 커밋 게이트 통과 — ${GATES_REL} 선언 ${ran.length}개 실행${ran.length || !skipped.length ? `(${shown})` : ''}${notes} · 이 머신 환경 기준, 선언 밖 검사는 없음` }));
+  console.log(JSON.stringify({ systemMessage: `✅ 커밋 게이트 통과 — ${GATES_REL} 선언 ${ran.length}개 실행${ran.length || !skipped.length ? `(${shown})` : ''}${notes} · 이 머신 환경 기준, 선언 밖 검사는 없음${warning ? ` · ${warning}` : ''}` }));
 }
 
 // `gate baseline` — the one writer of baseline files, run by a person and committed by the team.
@@ -131,9 +135,10 @@ async function gateBaseline(ctx) {
     if (gates === null) return fail(`${GATES_REL} 이 없습니다.`);
     options = readCommandOptions(gates);
   } catch (e) { return fail(e.message); }
-  const commit = gates.commit;
-  const all = isCommandList(commit) ? commit : isCommandMap(commit) ? [...new Set(Object.values(commit).flat())] : null;
+  const all = commitCommands(gates.commit);
   if (!all) return fail(`${GATES_REL} 의 commit 형태가 틀렸습니다.`);
+  const warning = strayOptionsWarning(all, options);
+  if (warning) console.error(warning);
   const targets = all.filter(cmd => options[cmd]?.baseline);
   if (!targets.length) return fail(`commit 명령 가운데 commandOptions 에 baseline 이 선언된 것이 없습니다.`);
   const results = [];
@@ -169,7 +174,8 @@ async function gateBaseline(ctx) {
 // A sibling of `commit`, so a CLI that predates it ignores it and gates exactly as before.
 // Which globs and patterns fit which tool is preset data (D11); here they are only shapes.
 // Throws on a wrong shape — a present but broken option is a config error, not "no option".
-// Keys that match no commit command are ignored: that command is then judged as it always was.
+// Keys that match no commit command are ignored: that command is then judged as it always was
+// (strayOptionsWarning says so in one line — a warning, never a block).
 function readCommandOptions(gates) {
   const raw = gates.commandOptions;
   if (raw === undefined) return Object.create(null);
@@ -219,13 +225,20 @@ function readCommandOptions(gates) {
 // Diagnostic lines are the output lines a `match` pattern picks; their key is the line after every
 // `normalize` replacement (say, a line:column that shifts with unrelated edits). Everything else —
 // banners with machine paths and timings, continuation lines — is never compared.
+// Before `normalize`, the checkout's own absolute path becomes `<root>`: a tool may print it inside a
+// message (tsc: `typeof import("/abs/src/bar")`), and the same line must key the same in another
+// checkout — a teammate's machine or another worktree (D5). Knowing where the repo sits is not
+// language knowledge (D11). Both the given path and its realpath (macOS /tmp → /private/tmp), longest
+// first so one never leaves a piece of the other.
 function runCaptured(dir, cmd, { match, normalize: rules }) {
   const r = spawnSync('/bin/sh', ['-c', cmd], { cwd: dir, encoding: 'utf8', maxBuffer: MAX_OUTPUT, stdio: ['ignore', 'pipe', 'pipe'] });
   // Joined on a newline: a stdout that ends mid-line must not fuse its last line with stderr's first.
   const lines = `${r.stdout ?? ''}\n${r.stderr ?? ''}`.split(/\r?\n/).filter(l => l.length > 0);
+  const roots = [...new Set([resolve(dir), realpathSync(dir)])].sort((a, b) => b.length - a.length);
+  const keyOf = raw => rules.reduce((k, [re, to]) => k.replace(re, to), roots.reduce((k, root) => k.replaceAll(root, '<root>'), raw));
   const diagnostics = lines
     .filter(raw => match.some(re => re.test(raw)))
-    .map(raw => ({ raw, key: rules.reduce((k, [re, to]) => k.replace(re, to), raw) }))
+    .map(raw => ({ raw, key: keyOf(raw) }))
     .filter(d => d.key.length > 0);
   // A spawn error (ENOBUFS past maxBuffer) means truncated output: reported as "not finished", never judged.
   return { status: r.error ? null : r.status, signal: r.signal, error: r.error, lines, diagnostics };
@@ -281,6 +294,18 @@ async function installHint(targetDir) {
     const how = stack.cmdBootstrap !== '(configure)' ? `\`${stack.cmdBootstrap}\`` : '저장소의 설치 방법';
     return `\n   ℹ️ 환경 원인일 수 있습니다 — ${trace.lockfile}은 있는데 설치 흔적(${trace.trace.join('|')})이 없습니다. 코드를 고치기 전에 ${how}로 준비하세요.`;
   } catch { return ''; }
+}
+
+// Every command `commit` declares, whatever its shape; null when the shape is wrong.
+function commitCommands(commit) {
+  return isCommandList(commit) ? commit : isCommandMap(commit) ? [...new Set(Object.values(commit).flat())] : null;
+}
+
+// An option whose key is not, character for character, one of those commands silently drops out.
+function strayOptionsWarning(commands, options) {
+  const stray = Object.keys(options).filter(k => !commands.includes(k));
+  if (!stray.length) return '';
+  return `⚠️ ${GATES_REL} 의 commandOptions 키 ${stray.length}개가 어떤 commit 명령과도 글자까지 같지 않아 무시됩니다: ${stray.map(k => JSON.stringify(k)).join(', ')}`;
 }
 
 function isCommandList(list) {

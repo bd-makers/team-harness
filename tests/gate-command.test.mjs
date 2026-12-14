@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, readFile, mkdir, rm, access } from 'node:fs/promises';
+import { mkdtemp, writeFile, readFile, mkdir, rm, access, realpath, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runGate } from '../src/commands/gate.mjs';
@@ -638,4 +638,95 @@ test('commandOptions 리뷰 P3-3: gate baseline은 기존 기준선을 하나라
     assert.match(r.errs, /other\.txt 을 읽지 못했습니다 — EISDIR \(아무것도 기록하지 않았습니다\)/);
     assert.equal(await readFile(join(dir, BASELINE.file), 'utf8'), 'old\n', '앞 파일도 그대로다');
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+// PR #210 리뷰 A: tsc는 메시지 본문에 모듈 절대경로를 넣는다(`typeof import("/abs/src/bar")`). 기준선을 기록한
+// 체크아웃과 경로가 다른 곳(다른 팀원의 머신, 같은 머신의 다른 git worktree — D5)에서도 같은 진단은 같은 키여야 한다.
+test('commandOptions 리뷰 A: 기준선을 기록한 경로와 다른 경로에서 gate commit을 돌려도 통과한다', async () => {
+  const lines = (real, link) => [
+    `src/foo.ts(2,5): error TS2339: Property 'nope' does not exist on type 'typeof import("${real}/src/bar")'.`,
+    `src/foo.ts(3,7): error TS2322: Type 'typeof import("${link}/src/bar")' is not assignable to type 'typeof import("${link}/src/baz")'.`,
+  ];
+  // 링크 경로를 targetDir로 쓴다 — targetDir과 그 realpath가 다르다(macOS의 /tmp → /private/tmp와 같은 경우).
+  const checkout = async () => {
+    const dir = await fakeFixture({ baseline: null });
+    // 링크 이름이 실제 경로를 앞부분으로 품는다 — 짧은 쪽을 먼저 바꾸면 `<root>-link`가 남는다.
+    const real = await realpath(dir);
+    const link = `${real}-link`;
+    await symlink(dir, link);
+    await setOutput(dir, [...BANNER, ...lines(real, link), ...FOOTER], 2);
+    return { dir, link, real };
+  };
+  const a = await checkout(), b = await checkout();
+  try {
+    const rec = await capture(() => gate(a.link, ['baseline']));
+    assert.equal(rec.exitCode, undefined, rec.errs);
+    assert.equal(await readFile(join(a.dir, BASELINE.file), 'utf8'), [
+      `src/foo.ts: error TS2322: Type 'typeof import("<root>/src/bar")' is not assignable to type 'typeof import("<root>/src/baz")'.`,
+      `src/foo.ts: error TS2339: Property 'nope' does not exist on type 'typeof import("<root>/src/bar")'.`,
+    ].map(l => `${l}\n`).join(''), '기준선에는 체크아웃 경로가 남지 않는다');
+
+    // 팀이 커밋한 기준선을 다른 경로의 체크아웃이 받는다.
+    await mkdir(join(b.dir, '.harness/baselines'), { recursive: true });
+    await writeFile(join(b.dir, BASELINE.file), await readFile(join(a.dir, BASELINE.file), 'utf8'));
+    const pass = await capture(() => gate(b.link, ['commit']));
+    assert.equal(pass.exitCode, undefined, pass.errs);
+    assert.match(systemMessage(pass), /기준선 통과 2줄/);
+
+    // 다른 모듈을 가리키는 새 진단은 여전히 막고, 경로가 든 원래 줄로 보여 준다.
+    const NEW = `src/foo.ts(4,1): error TS2339: Property 'nope' does not exist on type 'typeof import("${b.real}/src/baz")'.`;
+    await setOutput(b.dir, [...BANNER, ...lines(b.real, b.link), NEW, ...FOOTER], 2);
+    const blocked = await capture(() => gate(b.link, ['commit']));
+    assert.equal(blocked.exitCode, 2);
+    assert.match(blocked.errs, /기준선\(\.harness\/baselines\/tsc\.txt\)에 없는 진단 1줄/);
+    assert.equal(blocked.errs.split('\n').filter(l => /error TS/.test(l)).map(l => l.trim()).join('\n'), NEW);
+  } finally {
+    for (const c of [a, b]) {
+      await rm(c.link, { force: true });
+      await rm(c.dir, { recursive: true, force: true });
+    }
+  }
+});
+
+// PR #210 리뷰 C: 키가 commit 명령과 글자까지 같지 않으면 그 옵션은 조용히 빠졌다 — 경고 한 줄로 원인을 보여 준다.
+test('commandOptions 리뷰 C: 어떤 commit 명령과도 맞지 않는 키는 경고 한 줄을 내고 판정은 그대로다', async () => {
+  const WARN = /⚠️ \.harness\/gates\.json 의 commandOptions 키 2개가 어떤 commit 명령과도 글자까지 같지 않아 무시됩니다: "node fake\.cjs ", "yarn tsc"/;
+  const options = { [FAKE]: {}, 'node fake.cjs ': { baseline: BASELINE }, 'yarn tsc': { changed: ['*.ts'] } };
+  for (const [code, exitCode] of [[0, undefined], [2, 2]]) {
+    const dir = await fakeFixture({ code, options });
+    try {
+      const r = await capture(() => gate(dir, ['commit']));
+      assert.equal(r.exitCode, exitCode, r.errs);
+      assert.equal(r.errs.split('\n').filter(l => WARN.test(l)).length, 1, r.errs);
+      // exit 0 훅의 stderr는 보이지 않으므로 통과할 때는 systemMessage에도 싣는다.
+      if (exitCode) assert.match(r.errs, /커밋 게이트 실패: node fake\.cjs \(exit 2\)\n/);
+      else assert.match(systemMessage(r), WARN);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }
+  // 모든 키가 맞으면 경고하지 않는다.
+  const clean = await fakeFixture();
+  try {
+    const r = await capture(() => gate(clean, ['commit']));
+    assert.equal(r.exitCode, undefined, r.errs);
+    assert.doesNotMatch(`${r.errs}\n${systemMessage(r)}`, /⚠️/);
+  } finally { await rm(clean, { recursive: true, force: true }); }
+
+  // 객체 모양: 이번에 고르지 않은 workspace의 명령도 commit 명령이므로 경고하지 않는다.
+  const ws = await gitFixture({ commit: { 'apps/web': [mark('web')], 'packages/*': [mark('pkg')] }, commandOptions: { [mark('pkg')]: { changed: ['*.ts'] } } },
+    { 'apps/web/src/a.ts': 'x' });
+  try {
+    const r = await capture(() => gate(ws, ['commit']));
+    assert.equal(r.exitCode, undefined, r.errs);
+    assert.deepEqual(await ran(ws), ['web']);
+    assert.doesNotMatch(`${r.errs}\n${systemMessage(r)}`, /⚠️/);
+  } finally { await rm(ws, { recursive: true, force: true }); }
+
+  // gate baseline도 같은 경고를 내고, 맞는 키의 기준선은 그대로 기록한다.
+  const rec = await fakeFixture({ baseline: null, options: { [FAKE]: { baseline: BASELINE }, 'node fake.cjs ': {}, 'yarn tsc': {} } });
+  try {
+    const r = await capture(() => gate(rec, ['baseline']));
+    assert.equal(r.exitCode, undefined, r.errs);
+    assert.match(r.errs, WARN);
+    assert.equal(await readFile(join(rec, BASELINE.file), 'utf8'), [...KEYS].sort().map(l => `${l}\n`).join(''));
+  } finally { await rm(rec, { recursive: true, force: true }); }
 });
