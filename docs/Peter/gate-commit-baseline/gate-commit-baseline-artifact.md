@@ -273,4 +273,81 @@ P1·P2는 없고 P3 다섯 건을 코드와 재현으로 대조했습니다. 재
 - 참고 2(`release --dry-run` 재실행분은 exit만 적음, e2e는 중략): 사실입니다. dry-run 출력은 첫 실행 인용과 같아 exit만 남겼고, e2e 중략은 tsc 출력 2,132줄입니다. 조치하지 않습니다.
 - 참고 3(테스트 재실행 안 함): 읽기 전용 검증자의 한계이며, 실행 결과는 위 검증 절의 인용이 정본입니다.
 
+### 2026-12-14 — hsleedevelop (PR #210 GitHub 리뷰, CHANGES_REQUESTED)
+
+- 출처: `gh api repos/bd-makers/team-harness/pulls/210/reviews --jq '.[0].body'`. 사람이 GitHub에 남긴 리뷰라 CLI 기록(meta.reviews·마커)은 없습니다.
+- 요약: 공통 하네스에 넣는 방향에는 동의합니다. 수정 요청 1건 — tsc가 진단 메시지 본문에 모듈 절대경로를 넣어(`typeof import("/abs/src/bar")`),
+  기준선을 기록한 체크아웃과 경로가 다른 곳(다른 팀원의 머신, D5 worktree)에서는 같은 진단이 모두 신규로 판정돼 막힙니다. 머지를 막지 않는 제안 4건 —
+  D11 정정 기록, 맞지 않는 `commandOptions` 키 경고, 알려진 한계 한 줄, codex 리뷰(선택).
+
+**판별 (작성 세션, 2026-12-14)** — 사용자 지시 "리뷰 권장대로 모두 진행". 작성 PC가 아니라 다른 Mac(node v24.20.0)에서 했습니다.
+1. **절대경로 — 사실입니다.** 이 Mac에 이미 깔려 있던 TypeScript 6.0.3(다른 프로젝트의 `node_modules`, 새로 내려받지 않음)에서도 같은 출력이 나옵니다(아래 실제 tsc 확인).
+   조치: 리뷰어 권장 1안. `runCaptured`가 `normalize` 앞에서 `targetDir`(resolve)과 그 realpath를 긴 것부터 `<root>`로 바꿉니다. `match`는 원래 줄에 그대로 쓰고,
+   차단 출력도 경로가 든 원래 줄을 보여 줍니다. `gate baseline`과 `gate commit`이 같은 `runCaptured`를 거치므로 기록과 판정이 같은 치환을 받습니다. spec D-10·S8.
+2. **D11 정정 — 반영했습니다.** `docs/decisions.md` D11 "소유하지 않는 것" 첫 항목 아래에 정정 한 줄을 넣었습니다. 출력 해석은 허용하되 해석 규칙은 프리셋 데이터로만 두고,
+   경로 치환은 언어 지식이 아니라 코드에 둔다는 내용입니다.
+3. **키 불일치 경고 — 반영했습니다.** 어떤 `commit` 명령(객체 모양이면 모든 workspace의 명령)과도 글자까지 같지 않은 키를 `gate commit`·`gate baseline`이
+   stderr 경고 한 줄로 알립니다. 막지 않습니다. spec S9.
+4. **알려진 한계 — 반영했습니다.** `CHANGELOG.md` 알려진 한계 맨 앞에 "기준선 모드에서도 TS를 바꾼 커밋은 저장소 전체 tsc를 그대로 돌린다 — 줄어드는 것은 출력이지 실행 시간이 아니다"를 넣었습니다.
+5. **codex 리뷰** — 이 Mac에는 codex CLI(0.136.0, 로그인됨)가 있어 리뷰 반영 커밋 뒤에 돌립니다. 결과는 아래 별도 항목입니다.
+
+**구현 중 내린 결정 (묻지 않음)**
+- 경고를 통과 systemMessage에도 붙였습니다. exit 0 훅의 stderr는 사용자에게 보이지 않아, `changed` 키가 어긋나 tsc가 매번 도는 경우에 경고가 묻히기 때문입니다.
+  systemMessage 맨 끝에 붙여 기존 문구와 테스트는 그대로입니다.
+- 링크 이름이 실제 경로를 앞부분으로 품도록 테스트를 짰습니다. 치환 순서(긴 것부터)와 한 줄 안 여러 번 치환을 macOS·Linux 모두에서 잡기 위해서입니다.
+- `docs/harness-cycle.md`는 고치지 않았습니다. S5 행은 기능 한 구절만 담고 한계의 정본은 CHANGELOG입니다.
+- 영향 파일은 코드 2개(`gate.mjs`·테스트)와 문서 2개(`CHANGELOG.md`·`decisions.md`)에 task 문서입니다. spec "영향 파일" 절과 같은 방식으로 세어 §5-A 기준(5개)을 넘지 않습니다.
+
+**검증 — 새 테스트가 고치기 전 코드에서 실패하는지**
+- `git show HEAD:src/commands/gate.mjs`로 되돌린 뒤 `node scripts/test-isolated.mjs --test tests/gate-command.test.mjs`
+  → `✖ commandOptions 리뷰 A: …` · `✖ commandOptions 리뷰 C: …` · `ℹ tests 36` / `ℹ pass 34` / `ℹ fail 2`(새 테스트 2개만 실패). 고친 코드로 돌려 놓으면 `ℹ pass 36` / `ℹ fail 0`.
+- 리뷰 A 테스트의 변이 확인(코드를 하나씩 바꿔 `--test-name-pattern="리뷰 A"`): realpath 빼기, 받은 경로 빼기, 짧은 것부터 치환, `replace`(한 번만) — 네 경우 모두 `ℹ fail 1`.
+
+**검증 — 실제 tsc로 두 경로 확인** (TypeScript 6.0.3 `Version 6.0.3`, `<scratch>`는 scratchpad, `<ts6>`는 이미 설치돼 있던 typescript 폴더)
+- 준비: 같은 내용의 작은 TS 프로젝트를 `<scratch>/tsc-a/proj`와 `<scratch>/tsc-b/other-checkout` 두 곳에 만들었습니다. `src/bar.ts`는 `export const x = 1;`,
+  `src/foo.ts`는 `import * as bar from './bar'; bar.nope; const n: number = bar;`입니다. `gates.json`의 `commit`은 `node <ts6>/bin/tsc --noEmit -p .` 하나이고,
+  `commandOptions`에는 node 프리셋 tsc 항목의 `changed`·`baseline`을 그대로 복사했습니다. A는 `/tmp/…`(→ `/private/tmp/…` 링크) 경로로 들어가 `gate baseline`을 돌리고,
+  기준선 파일을 B로 복사해 B에서 `gate commit`을 돌렸습니다. 이어서 B의 `foo.ts`에 `baz.other;` 오류 1줄을 더했습니다. 고치기 전 코드는 `git archive HEAD`(6a67669)로 풀어 같은 순서로 돌렸습니다.
+
+```text
+===== [고치기 전 HEAD 6a67669] 1. A에서 gate baseline (cwd=/tmp/<…>/tsc-a/proj)
+.harness/baselines/tsc.txt: 2줄 (이전 0줄, +2 −0)
+--- A 기준선 파일:
+src/foo.ts: error TS2322: Type 'typeof import("/private/tmp/<…>/tsc-a/proj/src/bar")' is not assignable to type 'number'.
+src/foo.ts: error TS2339: Property 'nope' does not exist on type 'typeof import("/private/tmp/<…>/tsc-a/proj/src/bar")'.
+===== [고치기 전 HEAD 6a67669] 2. B에서 gate commit (기준선은 A에서 복사)
+❌ 커밋 게이트 실패: node <ts6>/bin/tsc --noEmit -p . (exit 2) — 기준선(.harness/baselines/tsc.txt)에 없는 진단 2줄:
+   src/foo.ts(2,5): error TS2339: Property 'nope' does not exist on type 'typeof import("/private/tmp/<…>/tsc-b/other-checkout/src/bar")'.
+   src/foo.ts(3,7): error TS2322: Type 'typeof import("/private/tmp/<…>/tsc-b/other-checkout/src/bar")' is not assignable to type 'number'.
+   커밋을 중단합니다.
+[exit 2]
+
+===== [고친 뒤] 1. A에서 gate baseline (cwd=/tmp/<…>/tsc-a/proj)
+.harness/baselines/tsc.txt: 2줄 (이전 0줄, +2 −0)
+--- A 기준선 파일:
+src/foo.ts: error TS2322: Type 'typeof import("<root>/src/bar")' is not assignable to type 'number'.
+src/foo.ts: error TS2339: Property 'nope' does not exist on type 'typeof import("<root>/src/bar")'.
+===== [고친 뒤] 2. B에서 gate commit (기준선은 A에서 복사)
+ℹ️ 기준선 안의 실패 2줄 — node <ts6>/bin/tsc --noEmit -p . 는 통과로 판정합니다.
+✅ 검증 통과. 커밋을 진행합니다.
+{"systemMessage":"✅ 커밋 게이트 통과 — .harness/gates.json 선언 1개 실행(node <ts6>/bin/tsc --noEmit -p .) · 기준선 통과 2줄 · 이 머신 환경 기준, 선언 밖 검사는 없음"}
+[exit 0]
+===== [고친 뒤] 3. B에 새 오류 1줄(baz.other) 추가 후 gate commit
+❌ 커밋 게이트 실패: node <ts6>/bin/tsc --noEmit -p . (exit 2) — 기준선(.harness/baselines/tsc.txt)에 없는 진단 1줄:
+   src/foo.ts(6,5): error TS2339: Property 'other' does not exist on type 'typeof import("/private/tmp/<…>/tsc-b/other-checkout/src/bar")'.
+   커밋을 중단합니다.
+[exit 2]
+```
+
+- A는 `/tmp/…`로 들어갔는데 tsc는 `/private/tmp/…`를 찍었습니다. 그 줄이 `<root>`로 바뀐 것은 realpath 치환 덕분입니다.
+
+**검증 — 관문 (2026-12-14, 이 Mac node v24.20.0 — 작성 PC는 24.22.1)**
+- `npm test` → 단위·e2e `ℹ tests 1501` / `ℹ pass 1500` / `ℹ fail 0` / `ℹ skipped 1`, perf `ℹ tests 1` / `ℹ pass 1`, exit 0.
+- 최신 main(`c5258f9`)과 합친 임시 브랜치(`git worktree`, push 안 함, 확인 뒤 삭제)에서 `npm test` → `ℹ tests 1505` / `ℹ pass 1504` / `ℹ fail 0` / `ℹ skipped 1`, perf `ℹ pass 1`, exit 0. 병합 충돌 없음(`docs/harness-cycle.md` 자동 병합).
+- `node bin/harness-team.mjs scenario check` → `scenario: pass (9 checked)`(S1–S9), exit 0.
+- `node bin/harness-team.mjs doctor` → `1 warning(s).`, exit 0. 경고는 `⚠️ .codex/hooks.json 은 설치됐지만 Codex 가 실행하지 않는다 (프로젝트 신뢰·훅 소스 신뢰 없음)` 하나로,
+  이 Mac의 새 클론에서 Codex 훅 신뢰를 아직 승인하지 않은 환경 문제입니다(이 변경과 무관).
+- `node bin/harness-team.mjs release --dry-run` → `ⓘ release (dry-run): 0.59.0 → 0.59.1 — 변경 없음`, exit 0.
+- `node bin/harness-team.mjs pr-check` → `✓ pr-check HEAD: Peter/gate-commit-baseline`, exit 0.
+
 ## Learnings

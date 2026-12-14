@@ -18,11 +18,16 @@
 - [x] 검증 — `mise exec node@24.22.1 -- npm test`, `node bin/harness-team.mjs doctor`, scratchpad e2e(yarn 머리말 + tsc 형식 가짜 명령으로 baseline → 통과 → 1줄 추가 → 차단)를 명령·출력으로 artifact에 남김
 - [x] 리뷰 — `harness-team review codex`(D2), 결과를 artifact `## Reviews`에 기록 — 이 PC에 codex CLI가 없어 사용자 지정으로 claude 엔진 리뷰(2026-12-11), P3 4건 반영
 - [x] ship 완료
+- [x] PR #210 리뷰 반영(hsleedevelop CHANGES_REQUESTED, 2026-12-14) — 테스트 먼저(`리뷰 A`·`리뷰 C`, spec S8·S9): 진단 키의 저장소 루트 경로 `<root>` 치환(A)·맞지 않는 `commandOptions` 키 경고(C) — `src/commands/gate.mjs`
+- [x] 리뷰 반영 문서 — `docs/decisions.md` D11 정정(B), `CHANGELOG.md` 경로 치환·키 경고·알려진 한계(D), spec In/Out·D-10·Ontology·S8·S9
+- [ ] 리뷰 반영 검증 — 실제 tsc로 두 경로 확인, `npm test`·`doctor`·`release --dry-run`·`scenario check`·`pr-check`·`done`과 최신 main 병합 `npm test`를 명령·출력으로 artifact에 남김
+- [ ] codex 리뷰(리뷰 권장 E) — `node bin/harness-team.mjs review codex`, 결과와 판별을 artifact `## Reviews`에 기록
 
 ## Ontology 변경 로그
 *개념이 새로 정의되거나 의미가 바뀌면 한 줄로 기록. spec.md의 Ontology 섹션을 갱신할 트리거가 된다.*
 
 - 2026-12-11: 명령 옵션(`commandOptions`)·변경 glob·진단 줄·정규화·기준선·신규 줄·귀속 불가 실패를 새로 정의했습니다(spec Ontology).
+- 2026-12-14: 정규화 앞에 저장소 루트 경로 치환(`<root>`) 단계를 더했습니다(spec Ontology "정규화", D-10 — PR #210 리뷰).
 
 ## 참고
 - 설계·판정 표·후보 비교: `gate-commit-baseline-spec.md` `## 설계 / 접근`

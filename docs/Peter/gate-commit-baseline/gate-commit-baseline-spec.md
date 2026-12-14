@@ -40,11 +40,15 @@
   `commandOptions`를 쓰고 보여 줍니다. `gate suggest`의 덮어쓰기 경고에 기존 `commandOptions`도 표시합니다 — `src/presets.mjs`, `src/commands/gate.mjs`.
 - **In**: node 프리셋 tsc 항목에 `changed`·`baseline` 기본값을 추가합니다 — `templates/presets/node.json`.
 - **In**: 테스트 — `tests/gate-command.test.mjs`, `tests/presets.test.mjs`. 문서 — `CHANGELOG.md`, `docs/harness-cycle.md` S5 행의 한 구절.
+- **In** (PR #210 리뷰 반영, 2026-12-14): 진단 줄의 키를 만들 때 `normalize` 앞에서 저장소 루트 절대경로(`targetDir`과 그 realpath)를 `<root>`로 바꿉니다(D-10).
+  어떤 `commit` 명령과도 맞지 않는 `commandOptions` 키에 경고 한 줄을 냅니다(막지 않음) — `src/commands/gate.mjs`, `tests/gate-command.test.mjs`.
+  문서 — `docs/decisions.md` D11 정정 한 줄, `CHANGELOG.md`(경로 치환·키 경고·알려진 한계 "TS를 바꾼 커밋은 저장소 전체 tsc를 그대로 돌린다").
 - **Out**: bodoc4에 적용하는 MR(migrate로 옛 훅 교체 → `gate suggest` 또는 손 편집 → `gate baseline` → 커밋) — 다른 저장소의 별도 작업입니다.
 - **Out**: `/verify` 스킬의 기준선 정렬 — 오늘도 bodoc4에서 `/verify`는 tsc ❌이므로 이 task로 나빠지지 않습니다. 템플릿을 바꾸면 stock sha 등록과 migrate refresh가 따라오므로 후속 task로 둡니다.
 - **Out**: workspace 객체 모양과 turbo·nx 위임에 대한 **자동 제안** — 손으로 쓴 `commandOptions`는 명령 문자열이 같으면 그대로 동작합니다.
   workspace별 기준선 파일 이름 규칙은 수요가 생기면 정합니다.
-- **Out**: doctor의 고아 키(어떤 `commit` 명령과도 맞지 않는 `commandOptions` 키) 경고 — 키가 어긋나면 오늘처럼 판정하므로(fail-closed) 급하지 않습니다. 수요가 생기면 후속으로 둡니다.
+- **Out**: doctor의 고아 키(어떤 `commit` 명령과도 맞지 않는 `commandOptions` 키) 경고 — 키가 어긋나면 오늘처럼 판정하므로(fail-closed) 급하지 않습니다.
+  대신 `gate commit`·`gate baseline`이 실행할 때 경고 한 줄을 냅니다(PR #210 리뷰 반영, 막지 않음).
 - **Out**: 기준선 증가의 비교·알림·차단 — D-6에 따라 MR 리뷰에 맡깁니다.
 - **Out**: python 프리셋(ruff·pytest)의 기준선 기본값 — 출력 형식 실측이 없습니다. 메커니즘은 언어 중립이라 손으로 선언할 수는 있습니다.
 - **Out**: 원래 있던 오류 1,593건 정리(frank의 1순위) — 소비자 저장소의 작업입니다. 기준선 축소 알림이 그 진행을 돕습니다.
@@ -114,6 +118,11 @@
 - D-9 bodoc4 `yarn run test`(jest) → 결정: 이 task의 범위가 아닙니다. jest 출력은 줄 단위로 안정적이지 않아 기준선 기본값을 두지 않습니다.
   jest에 원래 있던 실패가 있는지는 bodoc4 적용 MR에서 먼저 확인합니다.
 - 검토 완료: 2026-12-11
+- D-10 (PR #210 리뷰, hsleedevelop, 2026-12-14) tsc는 진단 메시지 본문에 모듈 절대경로를 넣습니다(`typeof import("/abs/src/bar")`, tsc 5.9.3 재현·이 Mac의 tsc 6.0.3에서도 같음).
+  `normalize`는 `(줄,열)`만 지우므로, 기준선을 기록한 체크아웃과 경로가 다른 곳(다른 팀원의 머신, D5 worktree)에서는 이 줄이 모두 신규로 판정돼 막힙니다.
+  → 결정: 리뷰어 권장 1안. `runCaptured`가 `normalize` 앞에서 `targetDir`과 그 realpath를(긴 것부터) `<root>`로 바꿉니다. 저장소 위치는 언어 지식이 아니므로 코드에 둡니다(D11 정정).
+  기각: 2안(프리셋 `normalize`에 `import("…")` → `import(…)`) — 서로 다른 모듈을 가리키는 같은 진단을 하나로 합쳐 봅니다.
+  `gate baseline`(기록)과 `gate commit`(판정)은 같은 `runCaptured`를 거치므로 같은 치환을 받습니다. 차단 출력은 경로가 든 원래 줄을 그대로 보여 줍니다.
 
 ## 설계 / 접근
 
@@ -155,6 +164,7 @@
 ```
 
 - 키는 `commit` 명령 문자열과 **정확히 같아야** 적용됩니다. 어긋나면 그 명령에는 옵션이 없는 것으로 보고 오늘처럼 판정합니다(fail-closed).
+  그런 키는 `gate commit`·`gate baseline`이 경고 한 줄로 알리고, 통과할 때는 systemMessage에도 싣습니다(막지 않음 — PR #210 리뷰 반영).
 - 값의 형태가 틀리면(객체가 아님, `changed`가 비어 있지 않은 문자열 배열이 아님, `baseline.file`이 상대 경로 문자열이 아님, 정규식 컴파일 실패)
   **설정 오류로 차단**합니다. "있는데 틀린 설정은 미설정이 아니다"라는 기존 원칙과 같습니다.
 - `changed` glob은 `gate format`과 같은 관례를 씁니다. `/`가 없으면 basename에, 있으면 저장소 상대 경로에 `matchesGlob`으로 맞춥니다
@@ -206,6 +216,7 @@
 - **변경 glob(`changed`)**: 이 명령의 결과를 바꿀 수 있는 파일의 glob 목록입니다. HEAD 대비 바뀐 파일이 하나도 맞지 않으면 명령을 건너뜁니다. 어느 파일이 해당하는지는 프리셋 지식입니다.
 - **진단 줄**: 명령 출력 가운데 `baseline.match`에 맞는 줄입니다. 나머지 줄(yarn 머리말, 이어짐 줄)은 판정에 쓰지 않습니다.
 - **정규화**: 진단 줄에 `baseline.normalize` 치환을 차례로 적용하는 것입니다. 목적은 줄 이동처럼 의미 없는 변화를 지우는 것이며, tsc의 경우 `(줄,열)`입니다.
+  그 앞에 저장소 루트 절대경로를 `<root>`로 바꾸는 단계가 언제나 먼저 옵니다(프리셋과 무관, D-10).
 - **기준선(baseline)**: 사람이 `gate baseline`으로 기록하고 팀이 커밋한, 정규화된 진단 줄의 다중집합 파일입니다. "받아들인 기존 실패"의 정본입니다.
 - **신규 줄**: 현재 정규화 진단 줄의 다중집합에서 기준선을 뺀 나머지입니다. 하나라도 있으면 차단합니다.
 - **귀속 불가 실패**: exit≠0인데 진단 줄이 0개인 실패입니다(크래시·설정 오류·형식 불일치). 기준선으로 판단할 수 없으므로 차단합니다.
@@ -241,7 +252,9 @@
     {"id": "S4", "given": "baseline이 선언된 명령이 진단 줄 없이 exit≠0으로 끝나거나 기준선 파일이 없다", "when": "gate commit", "then": "둘 다 exit 2로 막는다(귀속 불가 / 빈 기준선). 기준선 파일은 생성되지 않는다", "test": "tests/gate-command.test.mjs › commandOptions S4: 귀속 불가 실패와 기준선 파일 없음은 오늘처럼 막는다", "cmd": "node scripts/test-isolated.mjs --test tests/gate-command.test.mjs"},
     {"id": "S5", "given": "commandOptions가 객체가 아니거나 정규식이 깨졌거나 changed가 빈 배열이다", "when": "gate commit", "then": "설정 오류로 exit 2, 스택 트레이스 없음. commandOptions 키가 commit 명령과 다르면 옵션 없이 오늘처럼 판정한다", "test": "tests/gate-command.test.mjs › commandOptions S5: 형태가 틀린 옵션은 설정 오류, 맞지 않는 키는 무시한다", "cmd": "node scripts/test-isolated.mjs --test tests/gate-command.test.mjs"},
     {"id": "S6", "given": "baseline이 선언된 명령이 진단 3줄(중복 1)을 내고 exit 2", "when": "gate baseline", "then": "정렬·중복 유지된 정규화 3줄을 기준선 파일에 쓰고 증감을 출력한다. 127이나 진단 0줄 실패면 쓰지 않고 exit 1", "test": "tests/gate-command.test.mjs › commandOptions S6: gate baseline은 정규화 다중집합을 기록하고 귀속 불가면 거부한다", "cmd": "node scripts/test-isolated.mjs --test tests/gate-command.test.mjs"},
-    {"id": "S7", "given": "tsconfig.json이 있는 단일 모양 node 저장소", "when": "buildProposal / gate suggest --yes", "then": "commandOptions에 채운 tsc 명령 키로 프리셋의 changed·baseline이 실리고 fingerprint는 옵션 도입 전과 같다", "test": "tests/presets.test.mjs › commandOptions S7: node 프리셋 tsc 제안은 changed·baseline을 싣고 fingerprint는 그대로다", "cmd": "node scripts/test-isolated.mjs --test tests/presets.test.mjs tests/gate-command.test.mjs"}
+    {"id": "S7", "given": "tsconfig.json이 있는 단일 모양 node 저장소", "when": "buildProposal / gate suggest --yes", "then": "commandOptions에 채운 tsc 명령 키로 프리셋의 changed·baseline이 실리고 fingerprint는 옵션 도입 전과 같다", "test": "tests/presets.test.mjs › commandOptions S7: node 프리셋 tsc 제안은 changed·baseline을 싣고 fingerprint는 그대로다", "cmd": "node scripts/test-isolated.mjs --test tests/presets.test.mjs tests/gate-command.test.mjs"},
+    {"id": "S8", "given": "기준선을 체크아웃 A(링크 경로로 진입, realpath가 다름)에서 기록했고, 진단 줄 메시지 안에 A의 절대경로가 들어 있다(tsc `typeof import(\"…\")`)", "when": "같은 기준선을 받은 다른 경로의 체크아웃 B에서 gate commit", "then": "기준선 파일에는 체크아웃 경로 대신 `<root>`가 남고, B에서 통과(exit 0, 기준선 통과 2줄)한다. 다른 진단이 1줄 더 나오면 그 1줄만 경로가 든 원래 줄로 보여 주며 막는다", "test": "tests/gate-command.test.mjs › commandOptions 리뷰 A: 기준선을 기록한 경로와 다른 경로에서 gate commit을 돌려도 통과한다", "cmd": "node scripts/test-isolated.mjs --test tests/gate-command.test.mjs"},
+    {"id": "S9", "given": "commandOptions에 어떤 commit 명령과도 글자까지 같지 않은 키 2개가 있다", "when": "gate commit / gate baseline", "then": "경고 한 줄(키 목록)을 내고 판정은 바꾸지 않는다(통과는 통과, 실패는 실패). 통과하면 systemMessage에도 싣는다. 객체 모양에서 이번에 고르지 않은 workspace의 명령은 경고하지 않는다", "test": "tests/gate-command.test.mjs › commandOptions 리뷰 C: 어떤 commit 명령과도 맞지 않는 키는 경고 한 줄을 내고 판정은 그대로다", "cmd": "node scripts/test-isolated.mjs --test tests/gate-command.test.mjs"}
   ]
 }
 ```
