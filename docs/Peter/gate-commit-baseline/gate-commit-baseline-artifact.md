@@ -355,4 +355,8 @@ src/foo.ts: error TS2339: Property 'nope' does not exist on type 'typeof import(
 (`401 Unauthorized`)입니다 — `codex login status`는 `Logged in using ChatGPT`였지만 토큰 갱신이 실패했습니다. CLI 안내대로 증거는 기록되지 않았고(meta.reviews·artifact 그대로),
 다시 로그인은 사용자 몫이라 하지 않았습니다. vendor가 다른 시각은 아직 없습니다 — 필요하면 로그인 뒤 같은 명령으로 돌립니다.
 
+**종결 가드 (2026-12-14, tip `5228a75`)** — plan을 모두 체크해 커밋한 뒤 `node bin/harness-team.mjs done` → `done: Peter/gate-commit-baseline`,
+`보장 범위 — 확인: plan 체크박스 · artifact 작성 · 미커밋 변경 · task 이후 커밋 · 테스트 파일 변경 · 리뷰 실행 기록`, exit 0(추적 파일 변경 없음).
+그 전 미커밋 상태에서는 `✗ done: 종결 가드에 걸림 (1개)` / `cause: 커밋되지 않은 변경이 있음`, exit 1이었습니다.
+
 ## Learnings
