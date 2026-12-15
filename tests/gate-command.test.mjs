@@ -688,6 +688,49 @@ test('commandOptions 리뷰 A: 기준선을 기록한 경로와 다른 경로에
   }
 });
 
+// PR #210 재리뷰 1: `<root>`는 경로 하나 전체일 때만 쓴다 — 루트 바로 뒤가 `/`·따옴표·줄 끝일 때. 루트가 `/x/proj`면
+// `/x/proj2`는 저장소 밖 다른 디렉터리다. 그것까지 바꾸면, 같은 바깥 경로를 그대로 찍는 다른 체크아웃에서 키가 어긋나 막힌다.
+test('commandOptions 재리뷰 1: 루트 경로는 바로 뒤가 /·따옴표·줄 끝일 때만 <root>로 바꾼다', async () => {
+  // root: 체크아웃 realpath, entry: 들어간 경로, outside: 두 체크아웃이 똑같이 찍는 저장소 밖 경로(A의 형제 디렉터리).
+  const lines = (root, entry, outside) => [
+    `src/foo.ts(1,1): error TS2339: Property 'nope' does not exist on type 'typeof import("${entry}/src/bar")'.`,
+    `src/foo.ts(2,1): error TS2322: Type 'typeof import("${root}")' is not assignable to type 'number'.`,
+    `error TS5058: The specified path does not exist: '${root}'.`,
+    `error TS9999: 줄 끝 경우(형식만 맞춘 가상 진단) ${root}`,
+    `src/foo.ts(3,1): error TS2307: Cannot find module '${outside}2/src/bar' or its corresponding type declarations.`,
+    `src/foo.ts(4,1): error TS2307: Cannot find module '${outside}-old/src/bar' or its corresponding type declarations.`,
+  ];
+  const a = await fakeFixture({ baseline: null }), b = await fakeFixture({ baseline: null });
+  try {
+    // A는 체크아웃 안의 링크로 들어간다 — targetDir(`<real>/in.side+`)이 realpath를 앞부분으로 품고 그 뒤가 `/`다.
+    // 짧은 것부터 바꾸면 `<root>/in.side+`가 남고, 이름의 `.`·`+`를 이스케이프하지 않으면 targetDir이 맞지 않는다.
+    const aReal = await realpath(a);
+    const aEntry = join(aReal, 'in.side+');
+    await symlink(aReal, aEntry);
+    await setOutput(a, [...BANNER, ...lines(aReal, aEntry, aReal), ...FOOTER], 2);
+    const rec = await capture(() => gate(aEntry, ['baseline']));
+    assert.equal(rec.exitCode, undefined, rec.errs);
+    assert.equal(await readFile(join(a, BASELINE.file), 'utf8'), [
+      `src/foo.ts: error TS2339: Property 'nope' does not exist on type 'typeof import("<root>/src/bar")'.`,
+      `src/foo.ts: error TS2322: Type 'typeof import("<root>")' is not assignable to type 'number'.`,
+      `error TS5058: The specified path does not exist: '<root>'.`,
+      `error TS9999: 줄 끝 경우(형식만 맞춘 가상 진단) <root>`,
+      `src/foo.ts: error TS2307: Cannot find module '${aReal}2/src/bar' or its corresponding type declarations.`,
+      `src/foo.ts: error TS2307: Cannot find module '${aReal}-old/src/bar' or its corresponding type declarations.`,
+    ].sort().map(l => `${l}\n`).join(''), '루트 뒤가 경로 경계가 아니면(2, -old) 다른 디렉터리라 그대로 둔다');
+
+    // 팀이 커밋한 기준선을 B가 받는다. 저장소 밖 경로는 B에서도 같은 글자라 같은 키다.
+    await mkdir(join(b, '.harness/baselines'), { recursive: true });
+    await writeFile(join(b, BASELINE.file), await readFile(join(a, BASELINE.file), 'utf8'));
+    await setOutput(b, [...BANNER, ...lines(await realpath(b), b, aReal), ...FOOTER], 2);
+    const pass = await capture(() => gate(b, ['commit']));
+    assert.equal(pass.exitCode, undefined, pass.errs);
+    assert.match(systemMessage(pass), /기준선 통과 6줄/);
+  } finally {
+    for (const dir of [a, b]) await rm(dir, { recursive: true, force: true });
+  }
+});
+
 // PR #210 리뷰 C: 키가 commit 명령과 글자까지 같지 않으면 그 옵션은 조용히 빠졌다 — 경고 한 줄로 원인을 보여 준다.
 test('commandOptions 리뷰 C: 어떤 commit 명령과도 맞지 않는 키는 경고 한 줄을 내고 판정은 그대로다', async () => {
   const WARN = /⚠️ \.harness\/gates\.json 의 commandOptions 키 2개가 어떤 commit 명령과도 글자까지 같지 않아 무시됩니다: "node fake\.cjs ", "yarn tsc"/;

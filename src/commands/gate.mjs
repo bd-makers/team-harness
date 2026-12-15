@@ -229,13 +229,15 @@ function readCommandOptions(gates) {
 // message (tsc: `typeof import("/abs/src/bar")`), and the same line must key the same in another
 // checkout — a teammate's machine or another worktree (D5). Knowing where the repo sits is not
 // language knowledge (D11). Both the given path and its realpath (macOS /tmp → /private/tmp), longest
-// first so one never leaves a piece of the other.
+// first so one never leaves a piece of the other. Only a whole path: the root must be followed by `/`,
+// a quote or the end of the line — with root /x/proj, /x/proj2 is another directory and stays as it is.
 function runCaptured(dir, cmd, { match, normalize: rules }) {
   const r = spawnSync('/bin/sh', ['-c', cmd], { cwd: dir, encoding: 'utf8', maxBuffer: MAX_OUTPUT, stdio: ['ignore', 'pipe', 'pipe'] });
   // Joined on a newline: a stdout that ends mid-line must not fuse its last line with stderr's first.
   const lines = `${r.stdout ?? ''}\n${r.stderr ?? ''}`.split(/\r?\n/).filter(l => l.length > 0);
   const roots = [...new Set([resolve(dir), realpathSync(dir)])].sort((a, b) => b.length - a.length);
-  const keyOf = raw => rules.reduce((k, [re, to]) => k.replace(re, to), roots.reduce((k, root) => k.replaceAll(root, '<root>'), raw));
+  const rootRe = new RegExp(`(?:${roots.map(RegExp.escape).join('|')})(?=[/"']|$)`, 'g');
+  const keyOf = raw => rules.reduce((k, [re, to]) => k.replace(re, to), raw.replace(rootRe, '<root>'));
   const diagnostics = lines
     .filter(raw => match.some(re => re.test(raw)))
     .map(raw => ({ raw, key: keyOf(raw) }))
