@@ -359,4 +359,65 @@ src/foo.ts: error TS2339: Property 'nope' does not exist on type 'typeof import(
 `보장 범위 — 확인: plan 체크박스 · artifact 작성 · 미커밋 변경 · task 이후 커밋 · 테스트 파일 변경 · 리뷰 실행 기록`, exit 0(추적 파일 변경 없음).
 그 전 미커밋 상태에서는 `✗ done: 종결 가드에 걸림 (1개)` / `cause: 커밋되지 않은 변경이 있음`, exit 1이었습니다.
 
+### 2026-12-14 — hsleedevelop (PR #210 GitHub 재리뷰 `6a67669` → `b54038e`, 승인 뒤 dismiss) · 반영 2026-12-15
+
+- 출처: `gh pr view 210 --json reviews --jq '.reviews[-1].body'`(state `DISMISSED`, 제출 2026-12-14T06:12:40Z). 리뷰는 "승인합니다"와 Minor 6개였고,
+  `gh api repos/bd-makers/team-harness/issues/210/timeline`의 `review_dismissed`(2026-12-14T06:25:46Z) 메시지는 "승인 보류 — 추가 검토 후 다시 판단"입니다.
+  사용자는 Minor까지 모두 반영한 뒤 다시 리뷰를 요청하기로 했습니다. 사람이 GitHub에 남긴 리뷰라 CLI 기록(meta.reviews·마커)은 없습니다.
+
+**판별·조치 (작성 세션, 2026-12-15, node v24.20.0)**
+1. **`<root>` 치환이 경로 경계를 보지 않음 — 사실입니다.** 고치기 전 코드에서 새 테스트가 저장소 밖 형제 디렉터리를 `'<root>2/src/bar'`·`'<root>-old/src/bar'`로 기록하며 실패했습니다(아래).
+   조치: 리뷰어 제안 그대로, 루트 바로 뒤가 `/`·`"`·`'`·줄 끝일 때만 바꿉니다. 루트는 `RegExp.escape`(engines `node >=24`)로 이스케이프하고, 긴 루트부터의 순서와 S8은 그대로입니다.
+   spec D-10 재리뷰 정정·S10, `CHANGELOG.md` 경로 치환 설명에 경계 한 구절. 커밋 `169e4c3`.
+   - 더 넣지 않은 경계: 백틱·`:`·공백·`)`는 실제 도구 출력 근거가 없어 넣지 않았습니다. 루트 **앞**의 경계(다른 경로가 루트로 끝나는 경우, 예: 루트 `/repo`와 메시지 속 `/opt/repo/x`)도
+     보지 않습니다. 리뷰가 다루지 않았고 근거 출력이 없습니다.
+2. **경고 출력 중복 — 반영했습니다.** `strayOptionsWarning`이 경고를 stderr로 내고 같은 문구를 돌려줍니다. `gateCommit`·`gateBaseline`의 `if (warning) console.error(warning)`를 지웠고,
+   `gateCommit`은 돌려받은 문구를 통과 systemMessage에 그대로 싣습니다. 리뷰 C 테스트(경고가 정확히 한 줄, `gate baseline`에도 나옴)가 그대로 통과합니다. 커밋 `acc6ad3`.
+3. **이름 — 반영했습니다.** `commitCommands` → `allCommitCommands`. `gate.mjs` 밖의 소스·테스트·spec·artifact에는 이 이름이 없었습니다(`grep -rn commitCommands`). 커밋 `acc6ad3`.
+4. **D11 정정 위치 — 반영했습니다.** 괄호 정정을 D11 끝의 `**정정 — 도구 출력 해석 (2026-12-14, PR #210 리뷰)**` 문단으로 옮기고, 원래 항목에는 `*(2026-12-14 정정 있음 — 이 D11 끝의 정정 절)*`만 남겼습니다.
+   같은 파일 D12의 "정정 — 역할 재정의"와 같은 방식입니다. 문구는 대상 항목을 가리키는 첫 문장을 더한 것 말고는 그대로입니다. 커밋 `953ca25`.
+5. **요청 밖 동작(경고를 통과 systemMessage에도 실음) — 확인, 변경 없음.**
+6. **codex 리뷰 — 이번에도 못 했습니다.** 아래 별도 항목입니다.
+
+**구현 중 내린 결정 (묻지 않음)**
+- 경계 따옴표는 `"`·`'` 두 가지입니다. 백틱은 근거 출력이 없어 넣지 않았습니다.
+- 2번은 함수 이름 `strayOptionsWarning`을 그대로 두고 출력을 함수 안으로 옮겼습니다. 이름만 보면 출력까지 하는 것이 드러나지 않아 주석 한 줄로 적었습니다. 이름까지 바꾸면 리뷰가 요청하지 않은 변경이 늘어납니다.
+- 4번: "끝의 정정 절" 관례는 D11이 아니라 D12에 있습니다(D11의 기존 정정은 모두 괄호 인라인입니다). 그 D12 방식을 D11에 적용했습니다.
+- CHANGELOG: 이 기능 자체가 아직 Unreleased라 Fixed 항목을 따로 만들지 않고, 기존 Added 항목의 경로 치환 설명에 경계 조건 한 구절을 넣었습니다.
+- 새 테스트는 체크아웃 **안**에 자기 자신을 가리키는 링크(`in.side+`)로 들어갑니다. 경계를 보게 되자 S8의 형제 링크(`…-link`)로는 "긴 것부터" 순서를 잡을 수 없게 돼,
+  순서가 여전히 결과를 바꾸는 꼴(짧은 루트 뒤가 `/`)과 이스케이프가 필요한 이름(`.`·`+`)을 새로 만들었습니다.
+
+**검증 — 새 테스트가 고치기 전 코드에서 실패하는지**
+- 고치기 전(`b54038e`): `node scripts/test-isolated.mjs --test --test-name-pattern="재리뷰 1" tests/gate-command.test.mjs` → `✖ commandOptions 재리뷰 1: …` · `ℹ pass 0` / `ℹ fail 1`.
+  차이는 actual `Cannot find module '<root>-old/src/bar'`·`'<root>2/src/bar'`, expected 바깥 경로 글자 그대로(`'/private/var/folders/…/harness-gate-…2/src/bar'`)였습니다.
+- 고친 뒤: `node scripts/test-isolated.mjs --test tests/gate-command.test.mjs` → `ℹ tests 37` / `ℹ pass 37` / `ℹ fail 0`.
+- 변이 확인: scratchpad 스크립트가 `gate.mjs`를 한 군데씩 바꿔 `--test-name-pattern="재리뷰 1|리뷰 A"`로 돌리고 원본으로 되돌렸습니다(`cmp`로 복원 확인). 9개 모두 잡혔습니다.
+
+```text
+no / boundary    pass 0 fail 2 commandOptions 리뷰 A: 기 | commandOptions 재리뷰 1:
+no " boundary    pass 1 fail 1 commandOptions 재리뷰 1:
+no ' boundary    pass 1 fail 1 commandOptions 재리뷰 1:
+no $ boundary    pass 1 fail 1 commandOptions 재리뷰 1:
+no lookahead     pass 1 fail 1 commandOptions 재리뷰 1:
+no escape        pass 1 fail 1 commandOptions 재리뷰 1:
+shortest first   pass 1 fail 1 commandOptions 재리뷰 1:
+resolve only     pass 0 fail 2 commandOptions 리뷰 A: 기 | commandOptions 재리뷰 1:
+realpath only    pass 0 fail 2 commandOptions 리뷰 A: 기 | commandOptions 재리뷰 1:
+```
+
+- 2·3번 뒤: `node scripts/test-isolated.mjs --test tests/gate-command.test.mjs tests/presets.test.mjs` → `ℹ tests 58` / `ℹ pass 58` / `ℹ fail 0`.
+- 4번 뒤: `node scripts/test-isolated.mjs --test tests/agent-files.test.mjs tests/doctor.test.mjs tests/docs-retired-phrases.test.mjs` → `ℹ tests 171` / `ℹ pass 171` / `ℹ fail 0`,
+  `npm run -s docs:check` → `harness overview 생성 상태가 최신입니다.`, exit 0.
+
+**codex 리뷰(재리뷰 6) — 못 했습니다.** 커밋 `169e4c3`…`bcfa93f` 뒤 tip `bcfa93f`에서 `node bin/harness-team.mjs review codex < /dev/null`(codex-cli 0.136.0)이
+`✗ review: codex 이 exit 1 로 끝남`으로 끝났습니다. 원인은 지난번과 같은 `ERROR: Your access token could not be refreshed. Please log out and sign in again.`와
+`failed to connect to websocket: HTTP error: 401 Unauthorized`입니다. 실행 직전 `codex login status`는 `Logged in using ChatGPT`였습니다. CLI 안내대로 증거는 기록되지 않았고
+(meta.reviews·artifact 그대로), 다시 로그인은 사용자 몫이라 하지 않았습니다. 그래서 plan의 재리뷰 6 단계는 미완(`- [ ]`)으로 두었습니다.
+
+**검증 — 관문 (2026-12-15, tip `bcfa93f`, 이 Mac node v24.20.0 — 작성 PC는 24.22.1)**
+- `npm test` → 단위·e2e `ℹ tests 1502` / `ℹ pass 1501` / `ℹ fail 0` / `ℹ skipped 1`, perf `ℹ tests 1` / `ℹ pass 1`, exit 0.
+- `node bin/harness-team.mjs scenario check` → `scenario: pass (10 checked)`(S1–S10), exit 0.
+- `node bin/harness-team.mjs doctor` → `1 warning(s).`, exit 0. 경고는 지난번과 같은 `⚠️ .codex/hooks.json 은 설치됐지만 Codex 가 실행하지 않는다 (프로젝트 신뢰·훅 소스 신뢰 없음)` 하나입니다(환경 문제, 이 변경과 무관).
+- `node bin/harness-team.mjs pr-check` → `✓ pr-check HEAD: Peter/gate-commit-baseline`, exit 0.
+
 ## Learnings
