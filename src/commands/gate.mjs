@@ -49,12 +49,11 @@ async function gateCommit(ctx) {
   catch (e) { return block(`설정 오류: ${e.message}`); }
   const files = lazyChangedFiles(ctx.targetDir);
   const commit = gates.commit;
-  const all = commitCommands(commit);
+  const all = allCommitCommands(commit);
   if (!all) {
     return block(`설정 오류: ${GATES_REL} 의 commit 은 비어 있지 않은 문자열 배열이거나 {"<디렉터리>": 그런 배열} 객체여야 합니다 — ${CONFIG_HINT}`);
   }
   const warning = strayOptionsWarning(all, options);
-  if (warning) console.error(warning);
   let list = commit;
   if (isCommandMap(commit)) {
     list = selectByChange(commit, files);
@@ -135,10 +134,9 @@ async function gateBaseline(ctx) {
     if (gates === null) return fail(`${GATES_REL} 이 없습니다.`);
     options = readCommandOptions(gates);
   } catch (e) { return fail(e.message); }
-  const all = commitCommands(gates.commit);
+  const all = allCommitCommands(gates.commit);
   if (!all) return fail(`${GATES_REL} 의 commit 형태가 틀렸습니다.`);
-  const warning = strayOptionsWarning(all, options);
-  if (warning) console.error(warning);
+  strayOptionsWarning(all, options);
   const targets = all.filter(cmd => options[cmd]?.baseline);
   if (!targets.length) return fail(`commit 명령 가운데 commandOptions 에 baseline 이 선언된 것이 없습니다.`);
   const results = [];
@@ -299,15 +297,18 @@ async function installHint(targetDir) {
 }
 
 // Every command `commit` declares, whatever its shape; null when the shape is wrong.
-function commitCommands(commit) {
+function allCommitCommands(commit) {
   return isCommandList(commit) ? commit : isCommandMap(commit) ? [...new Set(Object.values(commit).flat())] : null;
 }
 
 // An option whose key is not, character for character, one of those commands silently drops out.
+// Printed here (stderr) and returned, so a passing `gate commit` can also carry it in its systemMessage.
 function strayOptionsWarning(commands, options) {
   const stray = Object.keys(options).filter(k => !commands.includes(k));
   if (!stray.length) return '';
-  return `⚠️ ${GATES_REL} 의 commandOptions 키 ${stray.length}개가 어떤 commit 명령과도 글자까지 같지 않아 무시됩니다: ${stray.map(k => JSON.stringify(k)).join(', ')}`;
+  const warning = `⚠️ ${GATES_REL} 의 commandOptions 키 ${stray.length}개가 어떤 commit 명령과도 글자까지 같지 않아 무시됩니다: ${stray.map(k => JSON.stringify(k)).join(', ')}`;
+  console.error(warning);
+  return warning;
 }
 
 function isCommandList(list) {
