@@ -27,8 +27,8 @@
 - [x] 재리뷰 Minor 3 — `commitCommands` → `allCommitCommands` 이름 변경
 - [x] 재리뷰 Minor 4 — `docs/decisions.md` D11 2026-12-14 정정을 별도 문단으로 옮김(의미 그대로)
 - [x] 재리뷰 Minor 5 — 요청 밖 동작(경고를 통과 systemMessage에도 실음) 확인, 변경 없음
-- [ ] 재리뷰 Minor 6 — 현재 tip에서 `harness-team review codex`(D2), 발견은 D6대로 재현·판별
-- [ ] 재리뷰 반영 문서·검증 — artifact `## Reviews`(2026-12-15)·`CHANGELOG.md`, `npm test`·`scenario check`·`doctor`·`pr-check`·`done`을 명령·출력으로 남김
+- [x] 재리뷰 Minor 6 — 현재 tip에서 `harness-team review codex`(D2), 발견은 D6대로 재현·판별 — tip `1ff168e`, codex-cli 0.177.4 `--model gpt-6-luna`, P2 2건 모두 오탐(main 쪽 drift, 조치 없음)
+- [x] 재리뷰 반영 문서·검증 — artifact `## Reviews`(2026-12-15)·`CHANGELOG.md`, `npm test`·`scenario check`·`doctor`·`pr-check`·`done`을 명령·출력으로 남김
 
 ## Ontology 변경 로그
 *개념이 새로 정의되거나 의미가 바뀌면 한 줄로 기록. spec.md의 Ontology 섹션을 갱신할 트리거가 된다.*

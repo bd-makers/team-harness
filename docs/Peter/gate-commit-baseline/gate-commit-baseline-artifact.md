@@ -420,4 +420,41 @@ realpath only    pass 0 fail 2 commandOptions 리뷰 A: 기 | commandOptions 재
 - `node bin/harness-team.mjs doctor` → `1 warning(s).`, exit 0. 경고는 지난번과 같은 `⚠️ .codex/hooks.json 은 설치됐지만 Codex 가 실행하지 않는다 (프로젝트 신뢰·훅 소스 신뢰 없음)` 하나입니다(환경 문제, 이 변경과 무관).
 - `node bin/harness-team.mjs pr-check` → `✓ pr-check HEAD: Peter/gate-commit-baseline`, exit 0.
 
+### 2026-12-15T00:42:02.854Z — codex (harness-team review)
+
+- engine: codex · model: gpt-6-luna · scope: diff · base: refs/remotes/origin/main · mergeBase: 0df686c24d64da5309006a9993b49346de013b76 · tip: 1ff168e412d785682f8c82d0e9a8f623c382c586 · exit 0 · 685 B
+
+```text
+## Findings
+
+- **P2 — [src/commands/task.mjs:948](/Users/jaeho/Downloads/team-harness/src/commands/task.mjs:948):** Removing the string type check lets arrays coerce into valid timestamps, so malformed metadata can count as review evidence; some objects can also throw and break the done guard.
+- **P2 — [src/commands/task.mjs:1042](/Users/jaeho/Downloads/team-harness/src/commands/task.mjs:1042):** The parser now accepts review markers anywhere in artifact text, so a quoted or fenced example can satisfy a required-review guard.
+
+## Verdict
+
+Request changes. `git status` showed a clean working tree; I reviewed the diff against `refs/remotes/origin/main`. I did not run tests.
+```
+
+<!-- harness:review kind=codex scope=diff tip=1ff168e412d785682f8c82d0e9a8f623c382c586 at=2026-12-15T00:42:02.854Z -->
+
+**실행 경위 (작성 세션, 2026-12-15)** — 재리뷰 Minor 6.
+- 1차(tip `bcfa93f`): 토큰 갱신 401로 실패했습니다(위 "codex 리뷰(재리뷰 6) — 못 했습니다"). 사용자가 직접 `codex login`을 실행했습니다.
+- 2차(tip `1ff168e`, codex-cli 0.136.0): 로그인은 통과했지만 `400 … The 'gpt-5.5' model is not supported when using Codex with a ChatGPT account.`(`model_not_in_accessible_catalog`)로 exit 1이었습니다.
+  `gpt-5.5`는 하네스가 아니라 사용자의 `~/.codex/config.toml` `model = "gpt-5.5"`에서 왔습니다. 이 CLI는 모델 목록 갱신부터 실패했습니다(`failed to decode models response: unknown variant max`). 사용자가 직접 `npm i -g @openai/codex`로 0.177.4를 설치했습니다.
+- 3차(위 블록): `codex --version` → `codex-cli 0.177.4`. 사용자 설정은 바꾸지 않고 `--model`만 줬습니다.
+- **모델 선택 근거**: `codex debug models`(오늘 서버에서 받은 카탈로그, `~/.codex/models_cache.json` `fetched_at 2026-12-15T00:39:08Z`, client 0.177.4)는 `gpt-reserve`(hide, priority 1)·`gpt-6-luna`(list, 2)·`gpt-5.6-terra`(hide, 3)·`gpt-5.6-luna`(list, 4)·`codex-auto-review`(hide, 5)였고 `gpt-5.5`는 없었습니다.
+  기본·권장을 뜻하는 필드는 없었고 `codex doctor --json`도 설정 모델(`gpt-5.5`, `server model present = false`)만 보여 줬습니다. 그래서 선택 목록에 보이는(`visibility: list`) 모델 가운데 서버가 매긴 priority가 가장 앞인 `gpt-6-luna`를 골랐습니다.
+
+**판별 (작성 세션, 2026-12-15)** — P2 2건 모두 **오탐**입니다. 조치하지 않습니다.
+- 공통 원인: 이 브랜치는 merge-base(`0df686c`) 이후 `src/commands/task.mjs`를 바꾸지 않았습니다(`git diff --stat 0df686c..HEAD -- src/commands/task.mjs` → 빈 출력).
+  반대로 origin/main(`c5258f9`)에는 그 뒤 task.mjs를 고친 커밋이 셋 있습니다(`52e9704`·`a60edc3`·`62e0571`). 프롬프트가 `diff against refs/remotes/origin/main`이라 codex는 tip끼리 비교했고(`git diff refs/remotes/origin/main HEAD -- src/commands/task.mjs` → `3 insertions(+), 21 deletions(-)`),
+  main이 **더한** 코드가 이 브랜치가 **지운** 것처럼 보였습니다.
+- P2-1(`task.mjs:948`, `parseIsoInstant` 문자열 검사 제거): 지워진 것으로 보인 줄은 main `52e9704`가 더한 `typeof value === 'string'` 검사와 그 주석입니다(`git log -S"typeof value === 'string' && ISO_INSTANT_RE"`).
+  이 브랜치의 task.mjs는 merge-base와 같은 blob입니다(HEAD·`0df686c` 모두 `e884003`).
+- P2-2(`task.mjs:1042`, 리뷰 마커를 아무 데서나 인정): 지워진 것으로 보인 줄은 main `a60edc3`·`62e0571`의 fence·열 0 판정입니다.
+- 병합하면 main의 판이 남습니다: `git merge-tree --write-tree refs/remotes/origin/main HEAD` → exit 0(충돌 없음), 병합 트리의 `src/commands/task.mjs` = `b3dfc32` = origin/main의 blob.
+- codex가 읽은 tip끼리의 diff에는 이 브랜치의 변경(`gate.mjs`·테스트·프리셋·문서)도 모두 들어 있습니다. 거기에 대한 발견은 없었습니다.
+- 후속(이 task 밖): `review --scope diff` 프롬프트가 base를 ref로만 줍니다(`src/commands/review.mjs` `buildPrompt`의 `diff against ${base}`). `worktree` 범위는 이 drift 때문에 merge-base sha를 주도록 이미 고쳐져 있습니다.
+  같은 수정이 `diff` 범위에는 빠져 있어 base가 앞서 나간 브랜치마다 같은 오탐이 납니다.
+
 ## Learnings
