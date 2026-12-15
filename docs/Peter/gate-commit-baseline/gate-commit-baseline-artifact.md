@@ -457,4 +457,10 @@ Request changes. `git status` showed a clean working tree; I reviewed the diff a
 - 후속(이 task 밖): `review --scope diff` 프롬프트가 base를 ref로만 줍니다(`src/commands/review.mjs` `buildPrompt`의 `diff against ${base}`). `worktree` 범위는 이 drift 때문에 merge-base sha를 주도록 이미 고쳐져 있습니다.
   같은 수정이 `diff` 범위에는 빠져 있어 base가 앞서 나간 브랜치마다 같은 오탐이 납니다.
 
+**종결 가드 (2026-12-15, tip `5b181ec`)** — codex 판별에서 코드를 바꾸지 않아 `npm test`는 다시 돌리지 않았습니다(마지막 실행은 위 관문, tip `bcfa93f`와 코드가 같습니다).
+- `node bin/harness-team.mjs scenario check` → `scenario: pass (10 checked)`, exit 0(plan 체크 직전, 미커밋 상태에서 실행).
+- `node bin/harness-team.mjs pr-check` → `✓ pr-check HEAD: Peter/gate-commit-baseline`, exit 0.
+- `node bin/harness-team.mjs done` → `done: Peter/gate-commit-baseline`,
+  `보장 범위 — 확인: plan 체크박스 · artifact 작성 · 미커밋 변경 · task 이후 커밋 · 테스트 파일 변경 · 리뷰 실행 기록`, `정보: 리뷰 증거 있음`, exit 0(추적 파일 변경 없음).
+
 ## Learnings
