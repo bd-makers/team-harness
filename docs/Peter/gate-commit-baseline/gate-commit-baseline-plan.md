@@ -22,12 +22,20 @@
 - [x] 리뷰 반영 문서 — `docs/decisions.md` D11 정정(B), `CHANGELOG.md` 경로 치환·키 경고·알려진 한계(D), spec In/Out·D-10·Ontology·S8·S9
 - [x] 리뷰 반영 검증 — 실제 tsc로 두 경로 확인, `npm test`·`doctor`·`release --dry-run`·`scenario check`·`pr-check`·`done`과 최신 main 병합 `npm test`를 명령·출력으로 artifact에 남김
 - [x] codex 리뷰(리뷰 권장 E, 선택) — 미실행(이 Mac의 codex 로그인 토큰 만료로 `review codex` exit 1, 다시 로그인은 사용자 몫이라 하지 않음 — artifact `## Reviews`)
+- [x] PR #210 재리뷰 Minor 1(hsleedevelop, 2026-12-14) — `<root>` 치환을 경로 경계(뒤에 `/`·따옴표·문자열 끝)에서만, 테스트 먼저(spec S10) — `src/commands/gate.mjs` `runCaptured`
+- [x] 재리뷰 Minor 2 — `strayOptionsWarning` 뒤 `console.error` 중복을 한 곳으로(통과 systemMessage 동작 유지)
+- [x] 재리뷰 Minor 3 — `commitCommands` → `allCommitCommands` 이름 변경
+- [x] 재리뷰 Minor 4 — `docs/decisions.md` D11 2026-12-14 정정을 별도 문단으로 옮김(의미 그대로)
+- [x] 재리뷰 Minor 5 — 요청 밖 동작(경고를 통과 systemMessage에도 실음) 확인, 변경 없음
+- [ ] 재리뷰 Minor 6 — 현재 tip에서 `harness-team review codex`(D2), 발견은 D6대로 재현·판별
+- [ ] 재리뷰 반영 문서·검증 — artifact `## Reviews`(2026-12-15)·`CHANGELOG.md`, `npm test`·`scenario check`·`doctor`·`pr-check`·`done`을 명령·출력으로 남김
 
 ## Ontology 변경 로그
 *개념이 새로 정의되거나 의미가 바뀌면 한 줄로 기록. spec.md의 Ontology 섹션을 갱신할 트리거가 된다.*
 
 - 2026-12-11: 명령 옵션(`commandOptions`)·변경 glob·진단 줄·정규화·기준선·신규 줄·귀속 불가 실패를 새로 정의했습니다(spec Ontology).
 - 2026-12-14: 정규화 앞에 저장소 루트 경로 치환(`<root>`) 단계를 더했습니다(spec Ontology "정규화", D-10 — PR #210 리뷰).
+- 2026-12-15: 루트 경로 치환은 경로 하나 전체일 때만(루트 바로 뒤가 `/`·따옴표·줄 끝) 합니다(spec Ontology "정규화", D-10 재리뷰 정정 — PR #210 재리뷰).
 
 ## 참고
 - 설계·판정 표·후보 비교: `gate-commit-baseline-spec.md` `## 설계 / 접근`

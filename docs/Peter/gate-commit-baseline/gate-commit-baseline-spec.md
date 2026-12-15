@@ -43,6 +43,9 @@
 - **In** (PR #210 리뷰 반영, 2026-12-14): 진단 줄의 키를 만들 때 `normalize` 앞에서 저장소 루트 절대경로(`targetDir`과 그 realpath)를 `<root>`로 바꿉니다(D-10).
   어떤 `commit` 명령과도 맞지 않는 `commandOptions` 키에 경고 한 줄을 냅니다(막지 않음) — `src/commands/gate.mjs`, `tests/gate-command.test.mjs`.
   문서 — `docs/decisions.md` D11 정정 한 줄, `CHANGELOG.md`(경로 치환·키 경고·알려진 한계 "TS를 바꾼 커밋은 저장소 전체 tsc를 그대로 돌린다").
+- **In** (PR #210 재리뷰 반영, 2026-12-15): `<root>` 치환을 경로 경계에서만 합니다(D-10 재리뷰 정정, S10). 키 불일치 경고 출력을 한 곳으로 모으고
+  `commitCommands`를 `allCommitCommands`로 바꿉니다(동작 변화 없음) — `src/commands/gate.mjs`, `tests/gate-command.test.mjs`, `CHANGELOG.md` 한 구절.
+  `docs/decisions.md` D11 정정을 "소유하지 않는 것" 항목 안의 괄호에서 D11 끝의 정정 절로 옮깁니다(문구·의미 그대로).
 - **Out**: bodoc4에 적용하는 MR(migrate로 옛 훅 교체 → `gate suggest` 또는 손 편집 → `gate baseline` → 커밋) — 다른 저장소의 별도 작업입니다.
 - **Out**: `/verify` 스킬의 기준선 정렬 — 오늘도 bodoc4에서 `/verify`는 tsc ❌이므로 이 task로 나빠지지 않습니다. 템플릿을 바꾸면 stock sha 등록과 migrate refresh가 따라오므로 후속 task로 둡니다.
 - **Out**: workspace 객체 모양과 turbo·nx 위임에 대한 **자동 제안** — 손으로 쓴 `commandOptions`는 명령 문자열이 같으면 그대로 동작합니다.
@@ -123,6 +126,9 @@
   → 결정: 리뷰어 권장 1안. `runCaptured`가 `normalize` 앞에서 `targetDir`과 그 realpath를(긴 것부터) `<root>`로 바꿉니다. 저장소 위치는 언어 지식이 아니므로 코드에 둡니다(D11 정정).
   기각: 2안(프리셋 `normalize`에 `import("…")` → `import(…)`) — 서로 다른 모듈을 가리키는 같은 진단을 하나로 합쳐 봅니다.
   `gate baseline`(기록)과 `gate commit`(판정)은 같은 `runCaptured`를 거치므로 같은 치환을 받습니다. 차단 출력은 경로가 든 원래 줄을 그대로 보여 줍니다.
+  재리뷰 정정(hsleedevelop, 2026-12-14): `replaceAll`은 경로 경계를 보지 않아, 루트가 `/x/proj`면 저장소 밖 `/x/proj2/...`도 `<root>2/...`로 바꿨습니다.
+  → 결정: 루트 바로 뒤가 `/`·따옴표(`"` `'`)·줄 끝일 때만 바꿉니다(리뷰어 제안 그대로). 루트는 `RegExp.escape`로 이스케이프하고 긴 것부터의 순서는 유지합니다(S10).
+  더 넣지 않은 경계: 백틱·`:`·공백·`)` 등은 실제 도구 출력 근거가 없어 넣지 않았습니다. 루트 **앞**의 경계(다른 경로의 끝부분이 루트와 같은 경우)도 보지 않습니다 — 리뷰 범위 밖이고 같은 근거가 없습니다.
 
 ## 설계 / 접근
 
@@ -216,7 +222,7 @@
 - **변경 glob(`changed`)**: 이 명령의 결과를 바꿀 수 있는 파일의 glob 목록입니다. HEAD 대비 바뀐 파일이 하나도 맞지 않으면 명령을 건너뜁니다. 어느 파일이 해당하는지는 프리셋 지식입니다.
 - **진단 줄**: 명령 출력 가운데 `baseline.match`에 맞는 줄입니다. 나머지 줄(yarn 머리말, 이어짐 줄)은 판정에 쓰지 않습니다.
 - **정규화**: 진단 줄에 `baseline.normalize` 치환을 차례로 적용하는 것입니다. 목적은 줄 이동처럼 의미 없는 변화를 지우는 것이며, tsc의 경우 `(줄,열)`입니다.
-  그 앞에 저장소 루트 절대경로를 `<root>`로 바꾸는 단계가 언제나 먼저 옵니다(프리셋과 무관, D-10).
+  그 앞에 저장소 루트 절대경로를 `<root>`로 바꾸는 단계가 언제나 먼저 옵니다(프리셋과 무관, D-10). 경로 하나 전체일 때만, 즉 루트 바로 뒤가 `/`·따옴표·줄 끝일 때만 바꿉니다.
 - **기준선(baseline)**: 사람이 `gate baseline`으로 기록하고 팀이 커밋한, 정규화된 진단 줄의 다중집합 파일입니다. "받아들인 기존 실패"의 정본입니다.
 - **신규 줄**: 현재 정규화 진단 줄의 다중집합에서 기준선을 뺀 나머지입니다. 하나라도 있으면 차단합니다.
 - **귀속 불가 실패**: exit≠0인데 진단 줄이 0개인 실패입니다(크래시·설정 오류·형식 불일치). 기준선으로 판단할 수 없으므로 차단합니다.
@@ -254,7 +260,8 @@
     {"id": "S6", "given": "baseline이 선언된 명령이 진단 3줄(중복 1)을 내고 exit 2", "when": "gate baseline", "then": "정렬·중복 유지된 정규화 3줄을 기준선 파일에 쓰고 증감을 출력한다. 127이나 진단 0줄 실패면 쓰지 않고 exit 1", "test": "tests/gate-command.test.mjs › commandOptions S6: gate baseline은 정규화 다중집합을 기록하고 귀속 불가면 거부한다", "cmd": "node scripts/test-isolated.mjs --test tests/gate-command.test.mjs"},
     {"id": "S7", "given": "tsconfig.json이 있는 단일 모양 node 저장소", "when": "buildProposal / gate suggest --yes", "then": "commandOptions에 채운 tsc 명령 키로 프리셋의 changed·baseline이 실리고 fingerprint는 옵션 도입 전과 같다", "test": "tests/presets.test.mjs › commandOptions S7: node 프리셋 tsc 제안은 changed·baseline을 싣고 fingerprint는 그대로다", "cmd": "node scripts/test-isolated.mjs --test tests/presets.test.mjs tests/gate-command.test.mjs"},
     {"id": "S8", "given": "기준선을 체크아웃 A(링크 경로로 진입, realpath가 다름)에서 기록했고, 진단 줄 메시지 안에 A의 절대경로가 들어 있다(tsc `typeof import(\"…\")`)", "when": "같은 기준선을 받은 다른 경로의 체크아웃 B에서 gate commit", "then": "기준선 파일에는 체크아웃 경로 대신 `<root>`가 남고, B에서 통과(exit 0, 기준선 통과 2줄)한다. 다른 진단이 1줄 더 나오면 그 1줄만 경로가 든 원래 줄로 보여 주며 막는다", "test": "tests/gate-command.test.mjs › commandOptions 리뷰 A: 기준선을 기록한 경로와 다른 경로에서 gate commit을 돌려도 통과한다", "cmd": "node scripts/test-isolated.mjs --test tests/gate-command.test.mjs"},
-    {"id": "S9", "given": "commandOptions에 어떤 commit 명령과도 글자까지 같지 않은 키 2개가 있다", "when": "gate commit / gate baseline", "then": "경고 한 줄(키 목록)을 내고 판정은 바꾸지 않는다(통과는 통과, 실패는 실패). 통과하면 systemMessage에도 싣는다. 객체 모양에서 이번에 고르지 않은 workspace의 명령은 경고하지 않는다", "test": "tests/gate-command.test.mjs › commandOptions 리뷰 C: 어떤 commit 명령과도 맞지 않는 키는 경고 한 줄을 내고 판정은 그대로다", "cmd": "node scripts/test-isolated.mjs --test tests/gate-command.test.mjs"}
+    {"id": "S9", "given": "commandOptions에 어떤 commit 명령과도 글자까지 같지 않은 키 2개가 있다", "when": "gate commit / gate baseline", "then": "경고 한 줄(키 목록)을 내고 판정은 바꾸지 않는다(통과는 통과, 실패는 실패). 통과하면 systemMessage에도 싣는다. 객체 모양에서 이번에 고르지 않은 workspace의 명령은 경고하지 않는다", "test": "tests/gate-command.test.mjs › commandOptions 리뷰 C: 어떤 commit 명령과도 맞지 않는 키는 경고 한 줄을 내고 판정은 그대로다", "cmd": "node scripts/test-isolated.mjs --test tests/gate-command.test.mjs"},
+    {"id": "S10", "given": "체크아웃 A(이름에 `.`·`+`가 든 체크아웃 안 링크로 진입)의 진단 줄에 루트 경로가 뒤에 `/`·`\"`·`'`·줄 끝이 오는 꼴로 나오고, 저장소 밖 형제 디렉터리 `<A>2`·`<A>-old` 경로도 나온다", "when": "A에서 gate baseline, 그 기준선을 받은 체크아웃 B(같은 바깥 경로를 찍음)에서 gate commit", "then": "기준선에는 경계가 맞는 4곳만 `<root>`이고 형제 디렉터리 경로는 글자 그대로 남는다. B는 exit 0, 기준선 통과 6줄", "test": "tests/gate-command.test.mjs › commandOptions 재리뷰 1: 루트 경로는 바로 뒤가 /·따옴표·줄 끝일 때만 <root>로 바꾼다", "cmd": "node scripts/test-isolated.mjs --test tests/gate-command.test.mjs"}
   ]
 }
 ```
