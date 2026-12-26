@@ -165,6 +165,11 @@ test('공용 리뷰 프롬프트 상수 ↔ commands/harness-review.md text 블�
   assert.ok(p.includes('Scope: diff against origin/main.'));
   assert.ok(p.endsWith('say so explicitly. auth only'));
   assert.ok(!p.includes('<'));
+  // diff 도 merge-base 를 sha 로 준다 — ref 만 주면 리뷰어가 `git diff <base>`(tip 비교)로 분기 뒤 base 쪽 변경을 '제거'로 읽는다(PR #210 codex P2 오탐).
+  const fork = 'a'.repeat(40);
+  const d = buildPrompt({ scope: 'diff', base: 'origin/main', mergeBase: fork, focus: [] });
+  assert.ok(d.includes(`Scope: diff against origin/main — the commits since ${fork}, the merge base with origin/main (git diff ${fork} HEAD).`), d);
+  assert.ok(!d.includes('<'));
   const w = buildPrompt({ scope: 'worktree', focus: [] });
   assert.ok(w.includes('Scope: working tree changes.') && w.endsWith('say so explicitly.'));
   const custom = buildPrompt({ scope: 'task-docs', focus: ['f'], promptText: 'MY PROMPT\n' });

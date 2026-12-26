@@ -96,7 +96,7 @@ Raw slash-command 인수:
    If nothing significant is found, say so explicitly. <focus arguments, if any>
    ```
 
-   scope 자리의 채움(모든 git 대상 프레이밍 공통): diff는 `diff against <base>`, worktree는
+   scope 자리의 채움(모든 git 대상 프레이밍 공통): diff는 `diff against <base> — the commits since <mergeBase>, the merge base with <base> (git diff <mergeBase> HEAD)`(merge-base를 못 잡으면 `diff against <base>`), worktree는
    `working tree changes since <mergeBase>, the merge base with <base> — committed and uncommitted, including untracked files (git diff <mergeBase>; git status)`,
    내려간 worktree는 `working tree changes`. merge-base는 CLI가 계산한 sha로 준다 — ref만 주면 리뷰어가 `git diff <base>`(tip 비교)로 틀리기 쉽다.
 

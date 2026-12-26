@@ -15,6 +15,9 @@
 ### Changed
 - **ship 6번: PR 본문 뷰 SVG는 커밋 SHA로 고정한 raw URL로 건다.** 종전 안내(PR head 브랜치 blob URL)는 머지 뒤 브랜치가 지워지면 깨지고 blob 주소는 HTML 페이지다. forge별 형식과 비공개 저장소 단서를 함께 적었다.
 
+### Fixed
+- **`harness-team review`의 diff scope가 리뷰어에게 merge-base sha를 준다** (task `review-diff-merge-base`, patch). 깨끗한 트리의 리뷰 프롬프트가 `diff against <base ref>`만 담아, 리뷰어가 tip 비교(`git diff <base>`)로 읽으면 분기 뒤 base에 들어온 변경을 브랜치의 "제거"로 오탐했다(실측: PR #210 codex P2 2건). 이제 merge-base를 잡으면 `diff against <base> — the commits since <mergeBase>, the merge base with <base> (git diff <mergeBase> HEAD)`를 준다. 못 잡으면 종전 문구다. worktree scope는 이미 같은 방식이었다(`f62f833`).
+
 ## [0.59.0] - 2026-11-27
 
 ### Added

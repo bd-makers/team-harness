@@ -52,8 +52,10 @@ export function buildPrompt({ scope, base, mergeBase = null, focus = [], promptT
   }
   // worktree 의 fill 은 placeholder 의 선택지 이름(`working tree changes`)으로 시작한다 — 리터럴과 문서 미러를 바꾸지 않아도
   // 참이다. merge-base 는 sha 로 준다: ref 만 주면 리뷰어가 `git diff <base>`(tip 비교)로 base 쪽 drift 까지 끌고 온다.
-  // mergeBase 가 없으면(degrade) 종전 문구 — 미커밋만.
-  const scopeText = scope === 'diff' ? `diff against ${base}`
+  // worktree 는 mergeBase 가 없으면(degrade) 종전 문구 — 미커밋만. diff 는 깨끗한 트리라 범위가 mergeBase..HEAD 이고, 같은 이유로
+  // 그 sha 를 준다(PR #210 codex P2 오탐: tip 비교로 분기 뒤 base 쪽 수정을 '제거'로 읽었다). 못 잡으면 종전 문구.
+  const scopeText = scope === 'diff'
+    ? (mergeBase ? `diff against ${base} — the commits since ${mergeBase}, the merge base with ${base} (git diff ${mergeBase} HEAD)` : `diff against ${base}`)
     : mergeBase ? `working tree changes since ${mergeBase}, the merge base with ${base} — committed and uncommitted, including untracked files (git diff ${mergeBase}; git status)`
       : 'working tree changes';
   let text = (template ?? REVIEW_PROMPT_TEMPLATE)
