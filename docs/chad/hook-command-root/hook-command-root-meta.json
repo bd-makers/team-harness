@@ -1,0 +1,25 @@
+{
+  "user": "chad",
+  "task": "hook-command-root",
+  "created": "2026-12-26",
+  "firstActivatedAt": "2026-12-26T01:16:22.301Z",
+  "baseSha": "c5258f9cd6627adf7cd5666373684c4bbbe6fa47",
+  "status": "open",
+  "closedAt": null,
+  "forcedAt": null,
+  "forcedIssues": null,
+  "reviews": [
+    {
+      "kind": "claude",
+      "engine": "claude",
+      "model": "opus",
+      "scope": "worktree",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "c5258f9cd6627adf7cd5666373684c4bbbe6fa47",
+      "tip": "c5258f9cd6627adf7cd5666373684c4bbbe6fa47",
+      "at": "2026-12-26T01:31:06.888Z",
+      "exitCode": 0,
+      "outputBytes": 5136
+    }
+  ]
+}

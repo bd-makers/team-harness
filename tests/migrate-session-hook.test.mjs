@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm, stat, lstat, chmod, symlink } 
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
-import { migrateSessionStartHook, migrateBoundaryCheckpointHook, migrateCodexAllow, runMigrate } from '../src/commands/migrate.mjs';
+import { migrateSessionStartHook, migrateBoundaryCheckpointHook, migrateHookPaths, migrateCodexAllow, runMigrate } from '../src/commands/migrate.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ctxYes = (dir) => ({ targetDir: dir, root: ROOT, flags: { yes: true } });
@@ -80,6 +80,7 @@ test('.claude/settings.json 없음 → skip (false)', async () => {
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
+const hookPath = script => `"\${CLAUDE_PROJECT_DIR}/.claude/hooks/${script}"`;
 const OLD_DEFAULT_PROTECT = {
   matcher: 'Edit|Write',
   hooks: [{ type: 'command', command: './.claude/hooks/protect-files.sh', timeout: 10 }],
@@ -99,8 +100,8 @@ test('기본 protect 설정 → boundary hook 설정과 실행 script를 추가�
     assert.equal(ret, true);
     const settings = await readSettings(dir);
     assert.deepEqual(settings.hooks.PreToolUse[0].hooks.map(h => h.command), [
-      './.claude/hooks/protect-files.sh',
-      './.claude/hooks/boundary-checkpoint.sh',
+      hookPath('protect-files.sh'),
+      hookPath('boundary-checkpoint.sh'),
     ]);
     const scriptPath = join(dir, '.claude/hooks/boundary-checkpoint.sh');
     assert.equal((await stat(scriptPath)).mode & 0o111, 0o111, 'script is executable');
@@ -113,11 +114,48 @@ test('커스터마이즈된 Edit hook은 보존하고 boundary 기본 group만 �
     const ret = await migrateBoundaryCheckpointHook(ctxYes(dir));
     assert.equal(ret, true);
     const settings = await readSettings(dir);
-    assert.deepEqual(settings.hooks.PreToolUse[0], CUSTOM_EDIT_HOOK, 'custom group is untouched');
+    assert.deepEqual(settings.hooks.PreToolUse[0], {
+      ...CUSTOM_EDIT_HOOK,
+      hooks: [{ ...CUSTOM_EDIT_HOOK.hooks[0], command: hookPath('protect-files.sh') }, CUSTOM_EDIT_HOOK.hooks[1]],
+    }, 'custom group keeps its hooks; only the shipped path form is upgraded');
     assert.ok(settings.hooks.PreToolUse.slice(1).some(group =>
-      group.hooks?.some(h => h.command === './.claude/hooks/boundary-checkpoint.sh')),
+      group.hooks?.some(h => h.command === hookPath('boundary-checkpoint.sh'))),
     'template boundary group added without replacing customization');
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('상대 경로 훅만 새 경로로 바꾸고 커스터마이즈는 보존하며, 다시 돌리면 변경이 없다', async () => {
+  const wrapped = { type: 'command', command: 'time ./.claude/hooks/auto-format.sh' };
+  const mine = { type: 'command', command: './.claude/hooks/my-own.sh' };
+  const dir = await fixture({
+    permissions: { allow: ['Read'] },
+    hooks: {
+      PreToolUse: [{ matcher: 'Edit', hooks: [{ type: 'command', command: './.claude/hooks/protect-files.sh', timeout: 30 }, mine] }],
+      PostToolUse: [{ matcher: 'Edit|Write', hooks: [wrapped] }],
+    },
+  });
+  try {
+    assert.equal(await migrateHookPaths(ctxYes(dir)), true);
+    assert.deepEqual(await readSettings(dir), {
+      permissions: { allow: ['Read'] },
+      hooks: {
+        PreToolUse: [{ matcher: 'Edit', hooks: [{ type: 'command', command: hookPath('protect-files.sh'), timeout: 30 }, mine] }],
+        PostToolUse: [{ matcher: 'Edit|Write', hooks: [wrapped] }],
+      },
+    });
+    assert.equal(await migrateHookPaths(ctxYes(dir)), false);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('migrate 전체 실행이 상대 훅 경로를 바꾼다', async () => {
+  const dir = await fixture({ hooks: { PreToolUse: [CUSTOM_EDIT_HOOK] } });
+  const cap = captureLogs();
+  try {
+    await runMigrate(ctxYes(dir));
+    const settings = await readSettings(dir);
+    assert.equal(settings.hooks.PreToolUse[0].hooks[0].command, hookPath('protect-files.sh'));
+    assert.ok(cap.lines.some(line => line.includes('updated hook paths')));
+  } finally { cap.restore(); await rm(dir, { recursive: true, force: true }); }
 });
 
 test('커스터마이즈된 boundary hook이 이미 있으면 설정과 script를 변경하지 않는다', async () => {

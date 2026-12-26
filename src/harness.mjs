@@ -16,9 +16,43 @@ export const AGENT_FILE_TEMPLATES = [
   ['CLAUDE.md', 'CLAUDE.md.hbs'],
 ];
 
-function hasCommand(group, command) {
-  return Array.isArray(group?.hooks)
-    && group.hooks.some(hook => hook?.type === 'command' && hook.command === command);
+// Two shipped forms wire the same script: `./.claude/hooks/x.sh` (≤ 0.59, breaks once the session
+// leaves the project root) and `"${CLAUDE_PROJECT_DIR}/.claude/hooks/x.sh"`.
+const HOOK_SCRIPT_RE = /^(?:\.\/|"\$\{CLAUDE_PROJECT_DIR\}\/)\.claude\/hooks\/([\w-]+\.sh)"?$/;
+const RELATIVE_HOOK_RE = /^\.\/\.claude\/hooks\/([\w-]+\.sh)$/;
+
+function hookScript(hook) {
+  return hook?.type === 'command' && typeof hook.command === 'string'
+    ? hook.command.match(HOOK_SCRIPT_RE)?.[1] ?? null
+    : null;
+}
+
+export function groupRunsHook(group, script) {
+  return Array.isArray(group?.hooks) && group.hooks.some(hook => hookScript(hook) === script);
+}
+
+// Rewrites only the exact relative form, and only for scripts the template wires. Everything else
+// on the hook (timeout, matcher, siblings) stays, so customized groups keep their customization.
+// A hook with `args` runs without a shell, where the quotes would become part of the file name.
+export function upgradeHookPaths(settings, template) {
+  if (!settings?.hooks || typeof settings.hooks !== 'object') return settings;
+  const wired = new Map();
+  for (const groups of Object.values(template?.hooks ?? {})) {
+    for (const hook of Array.isArray(groups) ? groups.flatMap(g => g?.hooks ?? []) : []) {
+      const script = hookScript(hook);
+      if (script) wired.set(script, hook.command);
+    }
+  }
+  const upgradeHook = hook => {
+    const script = hook?.type === 'command' && typeof hook.command === 'string' && !('args' in hook) ? hook.command.match(RELATIVE_HOOK_RE)?.[1] : null;
+    return script && wired.has(script) ? { ...hook, command: wired.get(script) } : hook;
+  };
+  const upgradeGroup = group => (Array.isArray(group?.hooks) ? { ...group, hooks: group.hooks.map(upgradeHook) } : group);
+  return {
+    ...settings,
+    hooks: Object.fromEntries(Object.entries(settings.hooks)
+      .map(([event, groups]) => [event, Array.isArray(groups) ? groups.map(upgradeGroup) : groups])),
+  };
 }
 
 // A project can author its own `.codex/hooks.json`. `init` deep-merges the harness
@@ -83,7 +117,7 @@ export function settingsHasBoundaryCheckpoint(settings, { requireWrite = true } 
     if (typeof group?.matcher !== 'string') return false;
     const tools = group.matcher.split('|');
     return tools.includes('Edit') && (!requireWrite || tools.includes('Write'))
-      && hasCommand(group, './.claude/hooks/boundary-checkpoint.sh');
+      && groupRunsHook(group, 'boundary-checkpoint.sh');
   });
 }
 
@@ -102,16 +136,18 @@ function isKnownDefaultProtectGroup(group) {
   const [hook] = group.hooks;
   return hasExactKeys(hook, ['type', 'command', 'timeout'])
     && hook.type === 'command'
-    && hook.command === './.claude/hooks/protect-files.sh'
+    && hookScript(hook) === 'protect-files.sh'
     && hook.timeout === 10;
 }
 
-// Settings arrays normally union whole hook groups. When upgrading the known
+// Settings arrays normally union whole hook groups, so old relative hook paths are upgraded first —
+// otherwise the same script would be wired twice. When upgrading the known
 // default Edit|Write group, normalize the old protect-only group into the new
 // protect→boundary group so `init` does not run protect-files twice. Any
 // customized group is left intact; the normal non-destructive union still adds
 // the new template group without replacing user hooks.
-export function mergeClaudeSettings(existing, incoming) {
+export function mergeClaudeSettings(current, incoming) {
+  const existing = upgradeHookPaths(current, incoming);
   const merged = deepMergeJson(existing, incoming);
   const existingGroups = existing?.hooks?.PreToolUse;
   const incomingGroups = incoming?.hooks?.PreToolUse;
@@ -121,8 +157,8 @@ export function mergeClaudeSettings(existing, incoming) {
   const oldGroup = existingGroups.find(isKnownDefaultProtectGroup);
   const newGroup = incomingGroups.find(group =>
     group?.matcher === 'Edit|Write'
-      && hasCommand(group, './.claude/hooks/protect-files.sh')
-      && hasCommand(group, './.claude/hooks/boundary-checkpoint.sh'));
+      && groupRunsHook(group, 'protect-files.sh')
+      && groupRunsHook(group, 'boundary-checkpoint.sh'));
   if (!oldGroup || !newGroup) return merged;
 
   const oldIndex = mergedGroups.findIndex(group => JSON.stringify(group) === JSON.stringify(oldGroup));
