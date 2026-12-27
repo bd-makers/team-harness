@@ -275,7 +275,7 @@ sequenceDiagram
     participant CC as Claude Code (drive)
     participant HT as harness-team CLI
     participant HK as hooks
-    participant RV as 리뷰 엔진 (codex→claude · custom)
+    participant RV as 리뷰 엔진 (기본 claude/opus · codex 선택 · custom)
 
     HK->>CC: SessionStart — session-context (현재 단계 · task-gate nudge · 종결됨 nudge)
     U->>CC: 작업 요청
