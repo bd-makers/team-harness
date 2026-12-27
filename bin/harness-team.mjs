@@ -25,6 +25,7 @@ import { runObserve } from '../src/commands/observe.mjs';
 import { runRules } from '../src/commands/rules.mjs';
 import { runReview } from '../src/commands/review.mjs';
 import { runWiki } from '../src/commands/wiki.mjs';
+import { findHookTarget, hookMarker } from '../src/hook-target.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
@@ -55,7 +56,11 @@ async function main() {
   const { cmd, positional, flags } = invocation;
 
   const taskCmds = new Set(['task', 'reopen', 'list', 'summary', 'done', 'clean', 'handoff', 'retro', 'release', 'context', 'boundary', 'scenario', 'session-context', 'observe', 'rules', 'review', 'config', 'diagram', 'brief', 'gate', 'wiki']);
-  const target = flags.target || (taskCmds.has(cmd) ? process.cwd() : positional[0]) || process.cwd();
+  const marker = hookMarker(cmd, positional[0]);
+  const hookRoot = !flags.target && marker ? findHookTarget(process.cwd(), marker) : null;
+  // The target may move above the cwd, so pin a relative `gate format <file>` to the cwd first.
+  if (hookRoot && cmd === 'gate' && positional[1]) positional[1] = resolve(process.cwd(), positional[1]);
+  const target = flags.target || hookRoot || (taskCmds.has(cmd) ? process.cwd() : positional[0]) || process.cwd();
   const ctx = {
     root: ROOT,
     targetDir: resolve(process.cwd(), target),

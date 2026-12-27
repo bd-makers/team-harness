@@ -1,0 +1,40 @@
+{
+  "user": "chad",
+  "task": "hook-command-root",
+  "created": "2026-12-26",
+  "firstActivatedAt": "2026-12-26T01:16:22.301Z",
+  "baseSha": "c5258f9cd6627adf7cd5666373684c4bbbe6fa47",
+  "status": "open",
+  "closedAt": null,
+  "forcedAt": null,
+  "forcedIssues": null,
+  "reviews": [
+    {
+      "kind": "claude",
+      "engine": "claude",
+      "model": "opus",
+      "scope": "worktree",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "c5258f9cd6627adf7cd5666373684c4bbbe6fa47",
+      "tip": "c5258f9cd6627adf7cd5666373684c4bbbe6fa47",
+      "at": "2026-12-26T01:31:06.888Z",
+      "exitCode": 0,
+      "outputBytes": 5136
+    },
+    {
+      "kind": "claude",
+      "engine": "claude",
+      "model": "opus",
+      "scope": "diff",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "c5258f9cd6627adf7cd5666373684c4bbbe6fa47",
+      "tip": "00034a57839f4ade976da59b7db3e42f4a554f1c",
+      "at": "2026-12-27T05:44:44.846Z",
+      "exitCode": 0,
+      "outputBytes": 3506,
+      "durationMs": 280540,
+      "sessionId": "ba133e1a-8bc8-49b2-9b41-5bb8393addbf",
+      "costUsd": 3.7442236
+    }
+  ]
+}

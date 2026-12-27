@@ -21,6 +21,9 @@
 ### Fixed
 - **`harness-team review`의 diff scope가 리뷰어에게 merge-base sha를 준다** (task `review-diff-merge-base`, patch). 깨끗한 트리의 리뷰 프롬프트가 `diff against <base ref>`만 담아, 리뷰어가 tip 비교(`git diff <base>`)로 읽으면 분기 뒤 base에 들어온 변경을 브랜치의 "제거"로 오탐했다(실측: PR #210 codex P2 2건). 이제 merge-base를 잡으면 `diff against <base> — the commits since <mergeBase>, the merge base with <base> (git diff <mergeBase> HEAD)`를 준다. 못 잡으면 종전 문구다. worktree scope는 이미 같은 방식이었다(`f62f833`).
 
+### Fixed
+- **세션이 하위 폴더로 이동해도 Claude Code 훅이 실행된다** (task `hook-command-root`). 템플릿이 훅을 `./.claude/hooks/x.sh`로 배선해, `cd`로 프로젝트 루트를 벗어나면 exit 127(non-blocking)로 실패하고 위험 명령 차단·커밋 게이트가 빠졌다(다운스트림 실측). ① 템플릿의 셸 훅 6개를 `"${CLAUDE_PROJECT_DIR}/.claude/hooks/x.sh"`로 배선한다. ② 훅이 부르는 `gate commit`·`gate format`(`.harness/gates.json`)과 `boundary checkpoint`·`session-context`(`.harness/active.json`)는 `--target`이 없으면 현재 폴더에서 위로 가장 가까운 그 파일을 찾는다. git 작업 트리를 벗어나지 않으므로 중첩 worktree가 바깥 checkout을 검사하지 않는다. ③ `init`·`migrate`가 옛 상대 경로를 새 경로로 바꾼다 — 템플릿이 배선하는 스크립트의 정확한 옛 형태만 바꾸고 timeout·matcher·사용자 훅은 보존하고, `args`가 있는 훅은 건드리지 않는다. 출하한 두 경로 형태끼리는 중복 배선되지 않고(다르게 고쳐 쓴 훅은 종전처럼 템플릿 묶음이 추가된다), `doctor`도 두 형태를 모두 인식한다.
+
 ## [0.59.0] - 2026-11-27
 
 ### Added
