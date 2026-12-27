@@ -114,6 +114,9 @@ Raw slash-command 인수:
      과거 기록도 증거 자격은 그대로다 — 가드는 scope를 보지 않고, 소급하지 않는다.
      `model`은 실행에 넘긴 모델 id이고, `null`이면 모델을 고르지 않은 실행(엔진 기본 모델, `custom` 포함)이다 — **키가 없으면** 이 필드 이전의
      기록이다(`null`이지 생략이 아니다). kind에는 들어가지 않는다 — kind는 엔진과 프레이밍만이고 verify 판정도 그대로다.
+     실행 기록(측정용, 가드는 읽지 않는다): `durationMs`(모든 엔진, 엔진 실행 시간)와 claude 엔진의 `sessionId`·`costUsd`
+     (`--output-format json` 결과의 `session_id`·`total_cost_usd` — 값이 있을 때만). `costUsd`는 CLI의 클라이언트 측 추정치이지 청구액이 아니다.
+     세 키가 없으면 이 필드 이전의 기록이다. `outputBytes`와 artifact 본문은 JSON 봉투가 아니라 리뷰 본문(`result`)을 센다.
    - **artifact `## Reviews`** — `### <at> — <kind> (harness-team review)` 헤딩, 엔진·모델(`null`이면 `default`)·scope·base·mergeBase·tip·크기 한 줄,
      엔진 출력(상한 초과분은 잘라내고 잘랐다고 표기), 그리고 종전 형식의 마커 한 줄:
 
@@ -191,14 +194,17 @@ codex exec --sandbox read-only -m <id> "<공용 리뷰 프롬프트>" < /dev/nul
 ### claude
 
 ```bash
-claude -p --permission-mode plan "<공용 리뷰 프롬프트>"
-claude -p --permission-mode plan --model <id> "<공용 리뷰 프롬프트>"
+claude -p --permission-mode plan --output-format json "<공용 리뷰 프롬프트>"
+claude -p --permission-mode plan --output-format json --model <id> "<공용 리뷰 프롬프트>"
 ```
 
 `plan` 모드가 read-only를 강제한다 — 쓰기 도구는 차단되고 read-only git 명령은 프롬프트 없이 실행된다.
 claude 엔진에는 CLI가 템플릿 프롬프트 앞에 세션 사실 한 줄(`CLAUDE_REVIEW_SESSION_FACTS` — 승인이 필요한 명령은
 쓸 수 없으니 검증하지 못한 것을 판정에 적고, artifact 기록은 CLI 몫)을 붙인다. `--prompt-file`로 준 프롬프트와
 codex·custom 엔진에는 붙이지 않는다.
+`--output-format json`은 실행 비용·세션을 기록하기 위해서다 — CLI가 `result`를 리뷰 본문으로 꺼내 artifact에 넣고, JSON이 아니면
+stdout을 그대로 쓴다. JSON의 `is_error`가 `true`면 exit 0이어도 실패로 보고 기록하지 않는다. 실패(모든 엔진의 exit≠0 포함)의
+오류 패킷에는 stdout(본문) 꼬리도 함께 싣는다 — 아래 인증 실패처럼 원인은 stdout에 찍힌다.
 
 > **인증은 환경에 따라 다르다(실측).** 원격 컨테이너 세션에서는 부모 세션의 인증을 **상속했다**
 > (2026-08-21·2026-09-10; 0.37.0 dogfood 리뷰가 그 경로로 돌았다). 데스크톱 앱 세션에서는 **상속하지 않는다** —
