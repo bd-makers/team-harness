@@ -379,7 +379,7 @@ function buildSteps(){
     push('plan.md — 단계 체크리스트 작성',
       'superpowers:writing-plans가 있으면 그것으로, 없으면 직접. 하지 않은 단계를 미리 <code>- [x]</code>로 켜지 않는다');
     if(state.scenario==='bug')
-      push('재현 → 증거 → 근본 원인','임시 수정은 없다. 최소 수정 후 회귀를 검증한다');
+      push('재현 → 증거 → 근본 원인','임시 수정은 제약과 제거 조건을 적을 때만. 최소 수정 후 회귀를 검증한다');
     push(state.scenario==='docs' ? '문서·규칙 수정' : '구현 — 가장 작은 end-to-end 단위부터',
       state.scenario==='docs'
         ? '<code>.claude/rules</code>를 고쳤으면 <code>/harness-sync</code>로 cursor 미러를 재생성한다. plan 체크박스는 실제 완료 시점에만 <code>- [x]</code>'
