@@ -7,8 +7,8 @@
 - [x] `review.mjs` 순서·개인 설정·`--propose`, 테스트
 - [x] 명령 문서·템플릿·D13·CHANGELOG
 - [x] 공식 기본 claude/opus로 변경, gemini 제외 (사용자 결정 2026-12-27)
-- [ ] 리뷰 기록·판별 (엔진은 사용자에게 확인)
-- [ ] ship 완료
+- [x] 리뷰 기록·판별 (엔진은 사용자에게 확인)
+- [x] ship 완료
 
 ## Ontology 변경 로그
 

@@ -3,6 +3,9 @@
 *최종 결과물과 학습 내용을 기록한다.*
 
 ## 결과
+- 공식 기본 리뷰어 claude/opus, 개인 설정 `reviewer`, `review --propose`, 명령 문서의 실행 전 확인, D13.
+- `npm test` → 0 fail · `npm run docs:check` → 통과 (리뷰 수정 뒤 재실행)
+- 미검증: 에이전트가 실행 전 확인을 지키는지(문서 규범), codex 실제 실행.
 
 
 ## Reviews
