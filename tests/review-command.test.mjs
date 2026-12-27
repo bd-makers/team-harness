@@ -439,6 +439,33 @@ test("resolveScope: only the active task's harness-written paths are excluded", 
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
+// diff 도 merge-base 를 sha 로 넘긴다 — resolveScope 의 mergeBase 가 프롬프트까지 가는지 본다. 분기 뒤 main 이 앞서 있어야
+// tip 과 분기점이 갈린다(PR #210 codex P2 오탐: tip 비교로 분기 뒤 main 쪽 수정을 '제거'로 읽었다).
+test('resolveScope: diff scope passes the merge base, not the moved base tip, to the reviewer', async () => {
+  const { dir } = await makeGitFixture();
+  const prompts = [];
+  const runEngine = async ({ prompt }) => { prompts.push(prompt); return { exitCode: 0, stdout: 'ok', stderr: '' }; };
+  const { restore } = captureLogs();
+  try {
+    const fork = (await git(dir, 'rev-parse', 'HEAD')).stdout.trim();
+    await git(dir, 'checkout', '-qb', 'feature');
+    await writeFile(join(dir, 'b.txt'), 'b\n');
+    await git(dir, 'add', 'b.txt'); await git(dir, 'commit', '-qm', 'feat');
+    await git(dir, 'checkout', '-q', 'main');
+    await writeFile(join(dir, 'c.txt'), 'c\n');
+    await git(dir, 'add', 'c.txt'); await git(dir, 'commit', '-qm', 'main moves on');
+    const mainTip = (await git(dir, 'rev-parse', 'HEAD')).stdout.trim();
+    await git(dir, 'checkout', '-q', 'feature');
+    const r = await resolveScope({ targetDir: dir });
+    assert.equal(r.scope, 'diff');
+    assert.equal(r.mergeBase, fork, 'merge-base 는 분기점');
+    const rr = await withExit(() => runReview({ targetDir: dir, flags: {}, taskArgs: ['custom'] }, { runEngine }));
+    assert.equal(rr.result.recorded, true);
+    assert.ok(prompts[0].includes(`Scope: diff against main — the commits since ${fork}, the merge base with main (git diff ${fork} HEAD).`), prompts[0]);
+    assert.ok(!prompts[0].includes(mainTip), '움직인 main tip 은 범위 기준이 아니다');
+  } finally { restore(); await rm(dir, { recursive: true, force: true }); }
+});
+
 // worktree 는 base 를 계산하지 않아 리뷰어가 HEAD 대비 미커밋만 봤다 — 구현을 커밋한 뒤 문서를 손보다 돌린 리뷰가
 // 커밋된 구현을 통째로 놓친 채 증거로 기록됐다(followups 17). 이제 base 와의 merge-base 를 기준으로 커밋 + 미커밋을 본다.
 test('resolveScope: worktree scope carries the merge base so committed branch changes are reviewed', async () => {
