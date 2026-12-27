@@ -33,7 +33,7 @@
 |---|---|---|
 | `jq` | Claude Code 훅의 정밀한 입력 파싱 | **차단은 유지되지만 판정 정확도가 떨어집니다 — §3 참조.** 다른 둘과 달리 doctor가 `optional`이 아니라 **`warning`** 으로 보고합니다. |
 | `gh` | GitHub PR 흐름 | 하네스 명령은 아무것도 깨지지 않습니다. `/harness-ship`은 **PR을 만들지 않고** 준비 완료 보고에서 멈추므로, `gh`는 그 다음에 **사용자가 직접 여는 PR** 단계용입니다. |
-| `codex` | `/harness-review codex`, `/harness-adversarial-review codex`, Codex L5 시뮬레이션(`tests/sim/codex-agentloop.mjs`) | 위 세 가지를 실행할 수 없습니다. 엔진 미지정 리뷰는 probe 폴백 체인(codex → claude)이 claude 엔진(plan 모드)으로 내려갑니다. |
+| `codex` | `/harness-review codex`, `/harness-adversarial-review codex`, Codex L5 시뮬레이션(`tests/sim/codex-agentloop.mjs`) | 위 세 가지를 실행할 수 없습니다. 리뷰어를 고르지 않은 리뷰는 영향이 없습니다(공식 기본이 claude 엔진, plan 모드). |
 <!-- /prerequisites:external-tools -->
 
 **중요:** 이 셋은 없어도 **exit code에 반영되지 않습니다.** gh·codex는

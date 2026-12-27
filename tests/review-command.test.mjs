@@ -209,7 +209,7 @@ test('task-docs 는 --prompt-file 필수, 활성 task 없으면 실행 전 거�
   } finally { restore(); await rm(dir, { recursive: true, force: true }); }
 });
 
-test('엔진 결정: 명시 엔진은 PATH 확인, 없으면 지정 없으면 error, custom 은 설정 확인', async () => {
+test('엔진 결정: 명시 엔진은 PATH 확인, 지정 없으면 error, custom 은 설정 확인', async () => {
   const { dir } = await makeFixture();
   try {
     const only = (...names) => async (n) => (names.includes(n) ? `/bin/${n}` : null);

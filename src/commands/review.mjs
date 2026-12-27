@@ -280,17 +280,17 @@ export async function resolveReviewer({ requested, model = null, spec = null, ta
   // 개인 설정 — 팀원마다 다른 값. 프로필 이름이 먼저이고, 없으면 엔진 이름으로 읽는다.
   let personal;
   try { personal = (await readConfigStrict(targetDir)).reviewer; } catch (err) {
-    return { error: err.message, profileError: true };
+    return { error: err.message, personalError: true };
   }
   if (personal !== undefined) {
     const profile = typeof personal === 'string' ? findProfile(loaded.config, personal) : null;
     if (profile) return useProfile(personal, profile, 'personal');
     if (!ENGINES.includes(personal)) {
-      return { error: `.harness/config.json 의 reviewer ${JSON.stringify(personal)} 는 ${REVIEWERS_REL} profiles 이름도 엔진(${ENGINES.join('|')})도 아님`, profileError: true };
+      return { error: `.harness/config.json 의 reviewer ${JSON.stringify(personal)} 는 ${REVIEWERS_REL} profiles 이름도 엔진(${ENGINES.join('|')})도 아님`, personalError: true };
     }
     const resolved = await resolveEngine(personal, { targetDir, which: probe });
     if (resolved.error) return { error: `개인 설정 reviewer "${personal}": ${resolved.error}` };
-    return { ...resolved, model: null, source: 'personal' };
+    return { ...resolved, model: personal === OFFICIAL_REVIEWER.engine ? OFFICIAL_REVIEWER.model : null, source: 'personal' };
   }
 
   const defaultName = loaded.config?.default;
@@ -578,14 +578,14 @@ export async function runReview(ctx, deps = {}) {
     }
   }
 
-  // --model 은 위치 인자 엔진에 붙는다(우선순위 ①). 모델 id 는 벤더별이라 probe·프로필이 고른 엔진에 붙이면 다른 벤더로
+  // --model 은 위치 인자 엔진에 붙는다(우선순위 ①). 모델 id 는 벤더별이라 설정·프로필이 고른 엔진에 붙이면 다른 벤더로
   // 갈 수 있고, custom 은 셸 템플릿에 실을 자리가 없다. 값은 argv 한 칸으로 엔진에 가므로 실행 전에 검사한다.
   const model = flags.model;
   if (model !== undefined) {
     const cause = requestedEngine === 'custom'
       ? '--model 은 custom 엔진과 함께 쓸 수 없음 — 셸 템플릿(custom.command)에 모델을 실을 자리가 없다'
       : !requestedEngine
-        ? '--model 은 엔진 위치 인자(codex|claude)와 함께만 쓴다 — 모델 id 는 엔진마다 달라 probe·프로필이 고른 엔진에 붙이지 않는다'
+        ? '--model 은 엔진 위치 인자(codex|claude)와 함께만 쓴다 — 모델 id 는 엔진마다 달라 설정·프로필이 고른 엔진에 붙이지 않는다'
         : modelIssue(model) && `--model ${JSON.stringify(model)} 은 ${modelIssue(model)}`;
     if (cause) {
       return emitError(json, '--model 을 쓸 수 없음', buildErrorPacket({
@@ -618,11 +618,13 @@ export async function runReview(ctx, deps = {}) {
   if (resolved.error) {
     return emitError(json, '엔진을 결정할 수 없음', buildErrorPacket({
       cause: resolved.error,
-      retry: resolved.profileError
+      retry: resolved.personalError
+        ? '개인 설정 `.harness/config.json` 을 고친 뒤 다시 실행 (`harness-team config set reviewer <codex|claude|프로필>`) — 팀 공유 파일은 고치지 않는다'
+        : resolved.profileError
         ? `${REVIEWERS_REL} 의 profiles·default 또는 spec 의 Done evidence "reviewer" 를 고친 뒤 다시 실행`
         : `엔진 CLI를 설치·인증하거나 \`${REVIEWERS_REL}\` 을 설정한 뒤 다시 실행`,
       alternatives: [requestedEngine
-        ? '다른 엔진을 명시한다: `harness-team review claude`'
+        ? '사용자에게 묻고 다른 엔진을 명시한다: `harness-team review claude --model opus`'
         : '엔진을 위치 인자로 명시하면 프로필을 보지 않는다: `harness-team review codex` (또는 claude)'],
       safeDefault: '엔진을 실행하지 않았고 어느 파일도 바뀌지 않았다',
       stop: '가용 엔진이 없으면 리뷰를 건너뛰지 말고 사용자에게 알릴 것 — 고른 프로필을 다른 엔진으로 바꿔 돌리지 말 것',
@@ -754,7 +756,9 @@ export async function runReview(ctx, deps = {}) {
     return emitError(json, `${engine} 이 exit 0 이지만 출력이 비어 있음`, buildErrorPacket({
       cause: [`${engine} stdout 0 B (공백만) — 리뷰 내용이 없는 실행은 증거로 치지 않는다`, ...tailLines(result.stderr).map(l => `stderr: ${l}`)],
       retry: '엔진이 stdout 으로 리뷰를 내도록 설정을 고친 뒤 다시 실행 (custom 은 .harness/reviewers.json 의 command 확인)',
-      alternatives: ['다른 엔진을 명시한다: `harness-team review claude`'],
+      alternatives: [engine === 'claude'
+        ? 'claude CLI 의 인증·모델 설정을 확인한다'
+        : `사용자에게 claude/${OFFICIAL_REVIEWER.model} 로 대신 돌릴지 묻고, 동의하면 \`harness-team review claude --model ${OFFICIAL_REVIEWER.model}\``],
       safeDefault: '증거는 기록되지 않았다 — meta.reviews 와 artifact 는 그대로다',
       stop: '내용 없는 실행을 리뷰로 치지 말 것',
     }));
@@ -802,7 +806,8 @@ export async function runReview(ctx, deps = {}) {
     }));
   } else {
     const chosenBy = resolved.source === 'official' ? ` — 공식 기본 ${engine} · ${resolved.model}`
-      : resolved.profile ? ` — 프로필 ${resolved.profile}(${resolved.source === 'task' ? 'task spec' : 'reviewers.json default'})이 ${engine}${resolved.model ? ` · ${resolved.model}` : ''} 선택` : '';
+      : resolved.source === 'personal' && !resolved.profile ? ` — 개인 설정이 ${engine}${resolved.model ? ` · ${resolved.model}` : ''} 선택`
+      : resolved.profile ? ` — 프로필 ${resolved.profile}(${{ task: 'task spec', personal: '개인 설정', default: 'reviewers.json default' }[resolved.source]})이 ${engine}${resolved.model ? ` · ${resolved.model}` : ''} 선택` : '';
     console.log(`review: ${summary}${chosenBy}`);
     console.log(cliOwned
       ? `recorded: ${artifactRel} · meta.reviews[${meta.reviews.length}]`

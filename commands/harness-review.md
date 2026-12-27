@@ -28,7 +28,7 @@ Raw slash-command 인수:
 1. **엔진 결정** — 우선순위는 ① 엔진 인자(+ `--model`) ② task 프로필 ③ 개인 설정 ④ `reviewers.json` `default` ⑤ 공식 기본 claude/opus다.
    - **① 엔진 인자**가 있으면 그 엔진을 쓰고 프로필은 읽지도 검사하지도 않는다(완전 명시). `--model <id>`는 이 엔진에 붙는다 —
      `codex`·`claude`에서만 쓰고, `custom`과 함께면 거부한다(셸 템플릿에 실을 자리가 없다). 엔진 인자 없이 `--model`만 주면 거부한다 —
-     모델 id는 벤더마다 달라 probe·프로필이 고른 엔진에 붙이지 않는다. 값은 엔진 CLI의 argv 한 칸으로 가므로 빈 값·공백·제어문자·
+     모델 id는 벤더마다 달라 설정·프로필이 고른 엔진에 붙이지 않는다. 값은 엔진 CLI의 argv 한 칸으로 가므로 빈 값·공백·제어문자·
      선행 `-`를 실행 전에 거부한다(argv 주입 방지). `codex`·`claude`는 `command -v <cli>`로
      존재를 확인하고, 없으면 설치 명령을 단정해 안내하지 말고(#17의 404 안내 결함 재발 방지)
      해당 CLI의 설치·인증 상태를 공식 문서로 확인하도록 안내하고 종료한다.
@@ -39,7 +39,8 @@ Raw slash-command 인수:
      (`harness-team task <name> --reviewer <profile>`이 생성 때 쓴다 — harness-task 명령 문서). 아래 custom 절 스키마의
      `profiles`에서 `{engine, model}`을 찾는다.
    - **③ 개인 설정** — `.harness/config.json`의 `"reviewer"`(gitignore — 팀원마다 다르다). `harness-team config set reviewer <값>`으로
-     둔다. 값은 `profiles`의 이름이 먼저이고, 없으면 엔진 이름(`codex`·`claude`·`custom`)이다.
+     둔다. 값은 `profiles`의 이름이 먼저이고, 없으면 엔진 이름(`codex`·`claude`·`custom`)이다(`claude`는 opus).
+     파일은 작업 트리마다 따로다 — 새 git worktree에서는 다시 설정해야 한다(없으면 다음 순위로 간다 — 실행 전 확인에서 보인다).
    - **④ `default`** — `.harness/reviewers.json`의 `"default"` 프로필(팀 공유).
      ②·③·④는 사람이 고른 것이라 **조용히 아래로 내려가지 않는다** — 프로필이 없거나, 그 엔진이 PATH에 없거나, `reviewers.json`·
      `config.json`·Done evidence가 깨졌으면 error로 멈춘다(엔진 인자와 같은 규칙). 막히면 엔진을 위치 인자로 명시한다 — ①은 프로필을 보지 않는다.

@@ -189,11 +189,13 @@ test('resolveReviewer: ③ 개인 설정 reviewer — 프로필 이름 또는 �
     assert.equal((await resolveReviewer({ spec: specWith({ version: 1, reviewer: 'deep' }), targetDir: dir, which: both })).source, 'task');
     await set('claude');
     assert.deepEqual(await resolveReviewer({ spec: null, targetDir: dir, which: both }),
-      { engine: 'claude', model: null, source: 'personal' });
+      { engine: 'claude', model: 'opus', source: 'personal' });
+    const out = await review(dir);
+    assert.ok(out.logs.some(l => l.includes('개인 설정이 claude · opus 선택')), out.logs.join('\n'));
     await set('codex');
     assert.match((await resolveReviewer({ spec: null, targetDir: dir, which: only('claude') })).error, /개인 설정 reviewer "codex"/, '조용히 내려가지 않는다');
     await set('nope');
-    assert.equal((await resolveReviewer({ spec: null, targetDir: dir, which: both })).profileError, true);
+    assert.equal((await resolveReviewer({ spec: null, targetDir: dir, which: both })).personalError, true);
     await writeFile(join(dir, '.harness/config.json'), '{ broken');
     assert.match((await resolveReviewer({ spec: null, targetDir: dir, which: both })).error, /config\.json/);
   } finally { await rm(dir, { recursive: true, force: true }); }
