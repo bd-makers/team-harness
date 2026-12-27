@@ -1,0 +1,12 @@
+{
+  "user": "hslee",
+  "task": "default-reviewer-claude",
+  "created": "2026-12-27",
+  "firstActivatedAt": "2026-12-27T05:50:55.976Z",
+  "baseSha": "4d6d34d459f7d560e2248967aaf83cb05bcb0115",
+  "status": "open",
+  "closedAt": null,
+  "forcedAt": null,
+  "forcedIssues": null,
+  "reviews": []
+}
