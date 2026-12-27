@@ -6,8 +6,8 @@
 ## 단계
 - [x] `.harness/reviewers.json` 추가
 - [x] 엔진 생략 해석이 claude/opus인지 확인, `npm test`·`npm run docs:check` 통과
-- [ ] 리뷰 기록·판별 (엔진은 사용자에게 확인)
-- [ ] ship 완료
+- [x] 리뷰 기록·판별 (엔진은 사용자에게 확인)
+- [x] ship 완료
 
 ## Ontology 변경 로그
 
