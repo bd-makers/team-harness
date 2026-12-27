@@ -8,5 +8,21 @@
   "closedAt": null,
   "forcedAt": null,
   "forcedIssues": null,
-  "reviews": []
+  "reviews": [
+    {
+      "kind": "claude",
+      "engine": "claude",
+      "model": "opus",
+      "scope": "diff",
+      "base": "refs/remotes/origin/main",
+      "mergeBase": "4d6d34d459f7d560e2248967aaf83cb05bcb0115",
+      "tip": "2d25c922e9dc9d9af7be82fc89c80285f68b3c23",
+      "at": "2026-12-27T06:21:26.094Z",
+      "exitCode": 0,
+      "outputBytes": 3245,
+      "durationMs": 54801,
+      "sessionId": "d1c1045f-f634-46ed-a190-06b68e748bc3",
+      "costUsd": 0.9917185999999999
+    }
+  ]
 }

@@ -2,14 +2,14 @@
 
 ## 목적 / 요구사항
 
-- **문제**: 이 저장소는 `.harness/reviewers.json`이 없어 엔진을 생략한 `review`가 probe 체인(codex → claude)으로 간다. codex는 PATH에 있어도 계정 모델 오류로 실패한다.
+- **문제**: 이 저장소는 `.harness/reviewers.json`이 없어 엔진을 생략한 `review`가 probe 체인(codex → claude)으로 간다. 작성 머신(집 Mac)에서는 2026-12-27 현재 codex가 PATH에 있어도 `codex exec`가 exit 1이다(개인 `~/.codex/config.toml`의 `gpt-6.1-sol`을 계정이 지원하지 않음). 다른 머신·과거 실행까지 실패한다는 뜻은 아니다.
 - **기대 결과**: 이 저장소에서 엔진을 생략한 `review`는 claude/opus를 고른다.
 - **제약**: 저장소 설정만 바꾼다.
 
 ## 범위 (In / Out)
 
 - **In**: `.harness/reviewers.json` 추가(프로필 `claude-opus`, `default`).
-- **Out**: 팀원별 선택, codex → gemini → claude 순서, 실행 전 확인 — 후속 PR(하네스 전체 변경). 그 PR에서 `default`는 순서의 마지막 대안이 된다.
+- **Out**: 팀원별 선택, 실행 전 확인, 공식 기본 리뷰어 결정(D13) — 후속 PR(하네스 전체 변경). 기본값을 claude로 두는 근거는 사용자 결정이며 결정 로그는 그 PR이 남긴다.
 
 ## 원천 검토 (R1)
 
