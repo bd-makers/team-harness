@@ -17,7 +17,7 @@ worktree scope는 `f62f833`에서 merge-base sha를 주도록 고쳤지만 diff 
 요청하지 않은 기능·관련 없는 리팩터링이 섞이지 않게 긋는 경계다.*
 
 
-- **In**: `src/commands/review.mjs` `buildPrompt`의 diff scope 채움 문구, `commands/harness-review.md` 3단계 "scope 자리의 채움" 설명, `tests/review-command.test.mjs`.
+- **In**: `src/commands/review.mjs` `buildPrompt`의 diff scope 채움 문구, `commands/harness-review.md` 3단계 "scope 자리의 채움" 설명, `tests/review-command.test.mjs`, `CHANGELOG.md` `### Fixed`.
 - **Out**: worktree scope 문구 — 이미 맞다. 리뷰 기록(artifact·meta)의 `base`·`mergeBase` 필드 — 이미 둘 다 남긴다.
 - **Out**: 프레이밍별 템플릿 — 모두 같은 `buildPrompt` 채움을 거친다.
 
@@ -27,12 +27,9 @@ worktree scope는 `f62f833`에서 merge-base sha를 주도록 고쳤지만 diff 
 원천이 없으면 `- 없음 — <사유>` 한 줄. 원천 위치는 프로젝트가 정한다.*
 
 ### 원천
-
-### 발견
-
-
 - 없음 — 원천 문서 없는 내부 결함. 근거는 PR #210 codex 리뷰 판별(작성자 답글 2026-12-15)과 main의 `buildPrompt` 코드.
 
+### 발견
 - 없음
 - 검토 완료: 2026-12-27
 
@@ -47,7 +44,7 @@ worktree scope는 `f62f833`에서 merge-base sha를 주도록 고쳤지만 diff 
 *이 task가 다루는 핵심 개념의 정의. "X가 정확히 뭔가?"에 답한다.*
 
 - **diff scope 채움**: 깨끗한 트리에서 리뷰어 프롬프트의 `Scope:` 자리에 들어가는 문구. 리뷰 범위(`mergeBase..HEAD`)를 sha로 명시한다.
-- 게이트 근거: 목표 한 문장·제약(템플릿 불변)·완료 기준(단위 테스트+e2e 프롬프트 확인)·영향 파일 3개가 위에 있다.
+- 게이트 근거: 목표 한 문장·제약(템플릿 불변)·완료 기준(단위 테스트+e2e 프롬프트 확인)·영향 파일 4개가 위에 있다.
 
 ## Ambiguity 자가진단
 *각 항목이 명확하면 체크. 3개 이상 미체크면 구현 진입 금지 — 인터뷰/브레인스토밍으로 복귀해
