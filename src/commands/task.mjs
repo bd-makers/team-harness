@@ -621,7 +621,7 @@ export async function runTask(ctx, { doneOnMain = checkDoneOnMain, closedForReop
       return emitTaskError(json, '리뷰 프로필을 확인할 수 없음', buildErrorPacket({
         cause,
         retry: `${REVIEWERS_REL} 에 { "profiles": { "${reviewer}": { "engine": "codex", "model": "<id>" } } } 를 두거나 있는 프로필 이름으로 재실행`,
-        alternatives: ['프로필 없이 만들려면 `--reviewer` 를 뺀다 — 엔진을 생략한 review 는 reviewers.json default → probe 체인을 쓴다'],
+        alternatives: ['프로필 없이 만들려면 `--reviewer` 를 뺀다 — 엔진을 생략한 review 는 개인 설정 → reviewers.json default → claude/opus 를 쓴다'],
         safeDefault: 'task 디렉터리도 meta 도 .harness/active.json 도 바뀌지 않는다',
         stop: '없는 프로필을 spec 에 쓰지 말 것',
       }));

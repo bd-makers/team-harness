@@ -28,10 +28,10 @@ import { ENGINES, REVIEWERS_REL, modelIssue, loadReviewersConfig, findProfile } 
 const pexec = promisify(execFile);
 
 export { ENGINES };
-// probe 폴백 체인. custom은 체인에 없다 — 엔진 인자나 custom 프로필(task·개인·default)로만 고른다.
-export const PROBE_CHAIN = ['codex', 'claude'];
-// 체인 끝(claude)에 default 프로필이 없을 때 쓰는 모델.
-export const FALLBACK_CLAUDE_MODEL = 'opus';
+// 공식 기본 리뷰어 — 아무것도 고르지 않았을 때. 다른 엔진은 설치돼 있어도 자동으로 고르지 않는다(설치 ≠ 실행 가능).
+export const OFFICIAL_REVIEWER = { engine: 'claude', model: 'opus' };
+// 확인 때 대안으로 보여 줄 내장 엔진. custom 은 설정이 있어야 해서 넣지 않는다.
+const BUILTIN_ENGINES = ['claude', 'codex'];
 // artifact에 넣는 출력 상한. 초과분은 잘라내고 잘랐다고 적는다 — 조용한 절단은 "다 봤다"로 읽힌다.
 export const REVIEW_OUTPUT_MAX_BYTES = 16 * 1024;
 
@@ -239,19 +239,14 @@ export async function resolveEngine(requested, { targetDir, which: probe = which
     if (!(await probe(requested, process.env, targetDir))) return { error: `${requested} CLI 가 PATH 에 없음 — 설치·인증 상태를 공식 문서로 확인` };
     return { engine: requested };
   }
-  // 엔진 probe 도 같은 기준을 쓴다 — 한 자리만 고치면 상대 PATH 항목에서 기준이 갈린다.
-  for (const candidate of PROBE_CHAIN) {
-    if (await probe(candidate, process.env, targetDir)) return { engine: candidate, probed: true };
-  }
-  return { error: `probe 폴백 체인(${PROBE_CHAIN.join(' → ')})에서 가용 엔진을 찾지 못함` };
+  return { error: '엔진이 지정되지 않음' };
 }
 
 // 리뷰어 결정 — harness-review.md 1단계의 우선순위. ① 위치 인자 엔진(+ `--model`)은 완전 명시라 프로필을 읽지 않는다.
-// ② task 프로필(spec Done evidence `"reviewer"`) ③ 개인 설정(`.harness/config.json` `reviewer`) ④ probe 체인의 claude 앞 엔진
-// ⑤ reviewers.json `"default"` → claude/opus. ②·③ 은 사람이 고른 것이라 엔진이 PATH 에 없거나 설정이 깨졌으면 error 다 —
-// 조용히 내려가면 "이 리뷰어"가 거짓이 된다(위치 인자 엔진과 같은 규칙). ④ 에서 고른 엔진이 default 프로필의 엔진이면
-// 그 프로필(모델 포함)을 쓴다. `resolveEngine` 의 반환 모양은 그대로 두고 그 위에 얹는다.
-// spec: 활성 task 의 spec 본문(없으면 null). 반환: { engine, command?, model, profile?, source?, probed? } 또는 { error, profileError? }.
+// ② task 프로필(spec Done evidence `"reviewer"`) ③ 개인 설정(`.harness/config.json` `reviewer`) ④ reviewers.json `"default"`
+// ⑤ 공식 기본 claude/opus. ②·③·④ 는 사람이 고른 것이라 엔진이 PATH 에 없거나 설정이 깨졌으면 error 다 —
+// 조용히 내려가면 "이 리뷰어"가 거짓이 된다(위치 인자 엔진과 같은 규칙). `resolveEngine` 의 반환 모양은 그대로 두고 그 위에 얹는다.
+// spec: 활성 task 의 spec 본문(없으면 null). 반환: { engine, command?, model, profile?, source? } 또는 { error, profileError? }.
 export async function resolveReviewer({ requested, model = null, spec = null, targetDir, which: probe = which } = {}) {
   if (requested) {
     const resolved = await resolveEngine(requested, { targetDir, which: probe });
@@ -299,18 +294,9 @@ export async function resolveReviewer({ requested, model = null, spec = null, ta
   }
 
   const defaultName = loaded.config?.default;
-  const fallback = defaultName === undefined ? null : findProfile(loaded.config, defaultName);
-  for (const candidate of PROBE_CHAIN.filter(e => e !== 'claude')) {
-    if (!(await probe(candidate, process.env, targetDir))) continue;
-    if (fallback?.engine === candidate) return useProfile(defaultName, fallback, 'default');
-    return { engine: candidate, probed: true, model: null };
-  }
-  if (fallback) {
-    const resolved = await useProfile(defaultName, fallback, 'default');
-    if (!resolved.error) return resolved;
-  }
-  if (await probe('claude', process.env, targetDir)) return { engine: 'claude', probed: true, model: FALLBACK_CLAUDE_MODEL };
-  return { error: `probe 폴백 체인(${PROBE_CHAIN.join(' → ')})에서 가용 엔진을 찾지 못함` };
+  if (defaultName !== undefined) return useProfile(defaultName, findProfile(loaded.config, defaultName), 'default');
+  const official = await resolveEngine(OFFICIAL_REVIEWER.engine, { targetDir, which: probe });
+  return official.error ? official : { ...official, model: OFFICIAL_REVIEWER.model, source: 'official' };
 }
 
 // env 는 호출 하나에만 준다 — 기본값(undefined)은 process.env 그대로다.
@@ -528,10 +514,9 @@ function emitError(json, summary, packet) {
 // 실행할 리뷰어를 알려 주기만 한다. CLI 는 에이전트가 비대화형으로 부르므로 스스로 묻지 못한다 — 확인은 명령 문서가
 // 사용자에게 받고, 동의한 값을 `command` 그대로(위치 인자 엔진 + --model) 실행한다.
 async function emitProposal(json, resolved, { targetDir, which: probe }) {
-  const { engine, model = null, profile = null, probed = false } = resolved;
-  const source = resolved.source ?? (probed ? 'probe' : 'argument');
+  const { engine, model = null, profile = null, source = 'argument' } = resolved;
   const available = [];
-  for (const candidate of PROBE_CHAIN) {
+  for (const candidate of BUILTIN_ENGINES) {
     if (await probe(candidate, process.env, targetDir)) available.push(candidate);
   }
   const command = `harness-team review ${engine}${model ? ` --model ${model}` : ''}`;
@@ -756,7 +741,7 @@ export async function runReview(ctx, deps = {}) {
       retry: '원인을 해소한 뒤 같은 명령을 다시 실행',
       alternatives: [engine === 'claude'
         ? 'claude CLI 의 인증·모델 설정을 확인한다'
-        : `사용자에게 claude/${FALLBACK_CLAUDE_MODEL} 로 대신 돌릴지 묻고, 동의하면 \`harness-team review claude --model ${FALLBACK_CLAUDE_MODEL}\``],
+        : `사용자에게 claude/${OFFICIAL_REVIEWER.model} 로 대신 돌릴지 묻고, 동의하면 \`harness-team review claude --model ${OFFICIAL_REVIEWER.model}\``],
       safeDefault: '증거는 기록되지 않았다 — meta.reviews 와 artifact 는 그대로다',
       stop: '실패한 실행을 리뷰로 치지 말 것',
     }));
@@ -813,10 +798,10 @@ export async function runReview(ctx, deps = {}) {
     emitObservation(buildEnvelope({
       command: 'review', status: 'success', summary, nextActions,
       artifacts: cliOwned ? [artifactRel, metaFileRel] : [artifactRel],
-      extra: { ...entry, probed: !!resolved.probed, ...(resolved.profile ? { profile: resolved.profile, profileSource: resolved.source } : {}), recorded: true, metaRecorded: cliOwned },
+      extra: { ...entry, ...(resolved.profile ? { profile: resolved.profile, profileSource: resolved.source } : {}), recorded: true, metaRecorded: cliOwned },
     }));
   } else {
-    const chosenBy = resolved.probed ? ` — probe 체인이 ${engine} 선택`
+    const chosenBy = resolved.source === 'official' ? ` — 공식 기본 ${engine} · ${resolved.model}`
       : resolved.profile ? ` — 프로필 ${resolved.profile}(${resolved.source === 'task' ? 'task spec' : 'reviewers.json default'})이 ${engine}${resolved.model ? ` · ${resolved.model}` : ''} 선택` : '';
     console.log(`review: ${summary}${chosenBy}`);
     console.log(cliOwned

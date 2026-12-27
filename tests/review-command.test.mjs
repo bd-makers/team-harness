@@ -209,16 +209,14 @@ test('task-docs 는 --prompt-file 필수, 활성 task 없으면 실행 전 거�
   } finally { restore(); await rm(dir, { recursive: true, force: true }); }
 });
 
-test('엔진 결정: 명시 엔진은 PATH 확인, 없으면 probe 체인 codex → claude, custom 은 설정 확인', async () => {
+test('엔진 결정: 명시 엔진은 PATH 확인, 없으면 지정 없으면 error, custom 은 설정 확인', async () => {
   const { dir } = await makeFixture();
   try {
     const only = (...names) => async (n) => (names.includes(n) ? `/bin/${n}` : null);
     assert.deepEqual(await resolveEngine('codex', { targetDir: dir, which: only('codex') }), { engine: 'codex' });
     assert.ok((await resolveEngine('codex', { targetDir: dir, which: only() })).error, 'PATH 에 없으면 error');
     assert.ok((await resolveEngine('gemini', { targetDir: dir, which: only('gemini') })).error, '열거 밖 엔진');
-    assert.deepEqual(await resolveEngine(undefined, { targetDir: dir, which: only('claude') }), { engine: 'claude', probed: true });
-    assert.deepEqual(await resolveEngine(undefined, { targetDir: dir, which: only('codex', 'claude') }), { engine: 'codex', probed: true });
-    assert.ok((await resolveEngine(undefined, { targetDir: dir, which: only() })).error, '체인 전부 없음');
+    assert.ok((await resolveEngine(undefined, { targetDir: dir, which: only('codex', 'claude') })).error, '엔진 미지정은 고르지 않는다');
     const custom = await resolveEngine('custom', { targetDir: dir, which: only('/nonexistent') });
     assert.ok(custom.error === undefined || custom.error, 'custom 은 설정의 첫 토큰을 probe 한다');
     await writeFile(join(dir, '.harness/reviewers.json'), '{}');

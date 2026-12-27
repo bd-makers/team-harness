@@ -16,7 +16,7 @@ Raw slash-command 인수:
 
 ## 실행 절차
 
-엔진 결정(probe 폴백 체인 포함)·scope 결정·엔진 runner 표(각 엔진의 호출 형태와 주의사항
+엔진 결정(실행 전 확인 포함)·scope 결정·엔진 runner 표(각 엔진의 호출 형태와 주의사항
 전부)·발견 검증·artifact 기록·review-only 제약을 포함한 전체 절차는 `harness-review.md`와
 동일하다. 차이는 공용 리뷰 프롬프트뿐이며, 아래로 교체한다 — 정본은 `src/commands/review-prompts.mjs`의
 `adversarial` 템플릿이고 이 블록은 미러다(pin 테스트가 동기화; scope·focus 자리는 CLI가 채운다):

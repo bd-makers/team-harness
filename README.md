@@ -176,7 +176,7 @@ cd my-project
 | `jq` | Claude Code 훅이 **저정밀 모드**로 판정 — 차단은 유지되지만 정확도가 떨어짐. 다른 둘과 달리 doctor가 `warning`으로 알림 |
 | `git` | CLI는 동작하되 post-commit handoff·summary 브랜치 감지·task 전환 diff가 no-op |
 | `gh` | `/harness-ship` 이후 **사용자가 직접 여는** PR 단계용 — 하네스 명령은 영향 없음 |
-| `codex` | `/harness-review codex`, `/harness-adversarial-review codex`, Codex L5 시뮬레이션 — 없으면 probe 체인이 `claude` 엔진으로 내려감 |
+| `codex` | `/harness-review codex`, `/harness-adversarial-review codex`, Codex L5 시뮬레이션 — 고르지 않으면 공식 기본 리뷰어는 `claude`(opus) |
 
 > **⚠ jq를 먼저 확인하세요.** 없으면 훅이 grep 폴백으로 판정합니다 — 차단 자체는 유지되지만
 > JSON 이스케이프를 디코드하지 못해 일부 명령을 놓칠 수 있습니다. 자세한 한계는
@@ -428,8 +428,8 @@ harness-team rules promote 2 --name api-errors --paths "src/api/**/*.ts"
 ### `/harness-review` · `/harness-adversarial-review` — 외부 read-only 리뷰
 
 엔진 중립 외부 리뷰입니다. 첫 토큰이 엔진(`codex`·`claude`·`custom`)이면 그 엔진으로(`--model <id>`로 모델 지정 — codex·claude만),
-없으면 task 프로필(`task <name> --reviewer <profile>`) → 개인 설정(`harness-team config set reviewer <codex|claude|프로필>`) → codex →
-`.harness/reviewers.json`의 `default` → claude/opus 순으로 고릅니다. **돌리기 전에 사용자에게 묻고**, 실패하면 claude로 돌릴지 다시 묻습니다
+없으면 task 프로필(`task <name> --reviewer <profile>`) → 개인 설정(`harness-team config set reviewer <codex|claude|프로필>`) → `.harness/reviewers.json`의 `default` →
+공식 기본 claude/opus 순으로 고릅니다. **돌리기 전에 사용자에게 묻고**, 실패하면 claude로 돌릴지 다시 묻습니다
 (`review --propose`는 고른 리뷰어만 알려 줍니다). 프로필은 같은 파일의 `profiles`에 `{ "engine": "codex", "model": "<id>" }` 형태로 둡니다. 실행 모델은 `meta.reviews[].model`에
 남습니다(`null` = 엔진 기본 모델). 결과는 활성 task의 artifact
 `## Reviews`에 날짜·엔진과 함께 기록되고, 기록 끝의 기계 판독용 마커

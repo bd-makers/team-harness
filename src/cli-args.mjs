@@ -106,7 +106,7 @@ export const COMMANDS = [
   { name: 'session-context', args: '[--codex-hook]', summary: 'Emit SessionStart active-task breadcrumb and current plan step, or no-task nudge (--codex-hook wraps it in Codex\'s additionalContext envelope)', flags: ['codex-hook'] },
   { name: 'retro', args: '[text]', summary: "Append a dated Learnings entry to the active task's artifact.md", flags: [] },
   { name: 'review', args: '[codex|claude|custom] [--model <id>] [--framing <suffix>] [--rubric unit|component|integration] [--prompt-file <path>] [--scope worktree|diff|task-docs] [--base <ref>] [--propose] [focus ...]',
-    summary: "Run a read-only review engine and record the evidence in the active task's meta.reviews + artifact (only exit 0 counts); engine omitted → task reviewer profile → personal config reviewer → codex → reviewers.json default → claude/opus; --propose only reports the pick",
+    summary: "Run a read-only review engine and record the evidence in the active task's meta.reviews + artifact (only exit 0 counts); engine omitted → task reviewer profile → personal config reviewer → reviewers.json default → claude/opus (official default); --propose only reports the pick",
     flags: ['model', 'framing', 'rubric', 'prompt-file', 'scope', 'base', 'propose'] },
   { name: 'rules', args: 'promote [<n>] [--name <slug>] [--paths <a,b>]',
     summary: "Promote a Learnings entry from the active task's artifact.md into .claude/rules/<slug>.md (lists entries when <n> is omitted)",

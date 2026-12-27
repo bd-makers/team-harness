@@ -25,7 +25,7 @@ Raw slash-command 인수:
 
 ## 실행 절차
 
-1. **엔진 결정** — 우선순위는 ① 엔진 인자(+ `--model`) ② task 프로필 ③ 개인 설정 ④ codex ⑤ `reviewers.json` `default` → claude/opus다.
+1. **엔진 결정** — 우선순위는 ① 엔진 인자(+ `--model`) ② task 프로필 ③ 개인 설정 ④ `reviewers.json` `default` ⑤ 공식 기본 claude/opus다.
    - **① 엔진 인자**가 있으면 그 엔진을 쓰고 프로필은 읽지도 검사하지도 않는다(완전 명시). `--model <id>`는 이 엔진에 붙는다 —
      `codex`·`claude`에서만 쓰고, `custom`과 함께면 거부한다(셸 템플릿에 실을 자리가 없다). 엔진 인자 없이 `--model`만 주면 거부한다 —
      모델 id는 벤더마다 달라 probe·프로필이 고른 엔진에 붙이지 않는다. 값은 엔진 CLI의 argv 한 칸으로 가므로 빈 값·공백·제어문자·
@@ -40,15 +40,14 @@ Raw slash-command 인수:
      `profiles`에서 `{engine, model}`을 찾는다.
    - **③ 개인 설정** — `.harness/config.json`의 `"reviewer"`(gitignore — 팀원마다 다르다). `harness-team config set reviewer <값>`으로
      둔다. 값은 `profiles`의 이름이 먼저이고, 없으면 엔진 이름(`codex`·`claude`·`custom`)이다.
-     ②·③은 사람이 고른 것이라 **조용히 아래로 내려가지 않는다** — 프로필이 없거나, 그 엔진이 PATH에 없거나, `reviewers.json`·
+   - **④ `default`** — `.harness/reviewers.json`의 `"default"` 프로필(팀 공유).
+     ②·③·④는 사람이 고른 것이라 **조용히 아래로 내려가지 않는다** — 프로필이 없거나, 그 엔진이 PATH에 없거나, `reviewers.json`·
      `config.json`·Done evidence가 깨졌으면 error로 멈춘다(엔진 인자와 같은 규칙). 막히면 엔진을 위치 인자로 명시한다 — ①은 프로필을 보지 않는다.
-   - **④ codex** — `command -v`로 있으면 codex를 고른다. `default` 프로필의 엔진이 codex면 그 프로필(모델 포함)을 쓴다.
-   - **⑤ 마지막 대안** — codex가 없으면 `.harness/reviewers.json`의 `"default"` 프로필, 그것도 없거나 그 엔진을 못 쓰면
-     **claude · opus**다. claude는 Claude Code 환경에서 항상 존재하므로 어느 머신에서든 리뷰어가 있다. vendor 분리 리뷰어(codex)를
-     우선하고, 컨텍스트 분리만 제공하는 claude가 마지막이다(엔진 표의 한계 참조).
-     Gemini는 하네스 멤버가 아니다(플러그인 저장소 `docs/decisions.md` D7) — 필요하면 `custom`으로 등록한다.
-     `custom`은 probe하지 않는다 — 엔진 인자나 `custom` 프로필(②·③·⑤)로만 고른다.
-   - probe는 설치 여부만 본다. 인증·모델 접근은 실행해 봐야 안다 — 실패 처리는 아래 "실행 전 확인".
+   - **⑤ 공식 기본 리뷰어: claude · opus** — 아무것도 고르지 않았으면 별도 프로세스의 claude다. 다른 CLI는 설치돼 있어도 자동으로
+     고르지 않는다(설치돼 있어도 계정·모델 문제로 실행이 실패할 수 있다). codex를 쓰려면 `harness-team config set reviewer codex`.
+     Gemini는 하네스 멤버가 아니다(플러그인 저장소 `docs/decisions.md` D7) — 필요하면 `custom`으로 등록한다. `custom.command`는
+     팀 공유 `reviewers.json`에 저장소당 하나다.
+   - PATH 확인은 설치 여부만 본다. 인증·모델 접근은 실행해 봐야 안다 — 실패 처리는 아래 "실행 전 확인".
 
    **실행 전 확인 (필수)** — 리뷰는 사용자에게 묻고 돌린다. 기본값(claude)이어도 마찬가지다. CLI는 비대화형으로 실행되므로
    스스로 묻지 않는다 — 이 확인은 명령을 따르는 에이전트의 몫이다.
@@ -140,7 +139,7 @@ Raw slash-command 인수:
    ```
 
    에이전트가 쓰는 것은 그 블록 **아래의 산문**이다 — 4단계 판별 결과(진짜 결함/오탐)와 조치,
-   폴백 체인으로 엔진이 내려갔다면(예: codex 미설치로 claude 실행) 건너뛴 엔진과 사유.
+   실패 뒤 동의를 받아 다른 엔진으로 돌렸다면(예: codex 실패로 claude 실행) 건너뛴 엔진과 사유.
    **마커를 손으로 쓰지 않는다.** 손으로 쓴 마커는 `review: required`에는 종전대로 보이지만,
    `reviews` 키가 있는 meta에서 `verify: required`는 `meta.reviews`만 세므로 검증 증거가 되지 않는다.
    활성 task가 없으면 CLI가 실행 전에 거부한다 — 기록할 곳이 없는 리뷰를 돌리지 않는다.
@@ -231,7 +230,7 @@ stdout을 그대로 쓴다. JSON의 `is_error`가 `true`면 exit 0이어도 실�
 
 > **한계 명시:** claude 엔진은 **컨텍스트 분리만** 제공한다 — 작성 세션의 sunk-cost
 > 편향은 제거되지만, 같은 모델의 맹점은 공유한다(vendor 분리 없음). codex를
-> 쓸 수 없는 환경(claude-only 팀원)의 경로이며, probe 폴백 체인에서 마지막인 이유다.
+> 쓸 수 없는 환경에서도 돌아가서 공식 기본이다. vendor 분리가 필요하면 개인 설정·프로필로 codex를 고른다.
 
 ### custom
 
@@ -315,7 +314,7 @@ End with a verdict that lists every fail. <focus arguments, if any>
 ## 예시
 
 ```bash
-# 엔진 자동 (task 프로필 → 개인 설정 → codex → default → claude/opus) — 실행 전에 묻는다
+# 엔진 자동 (task 프로필 → 개인 설정 → default → claude/opus) — 실행 전에 묻는다
 /harness-review
 
 # claude-only 머신에서 명시 호출, origin/develop 대비 브랜치 리뷰
