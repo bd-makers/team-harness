@@ -188,6 +188,7 @@ DB→응답의 수직 슬라이스 전체를 실물 인프라와 함께 태우�
 read-only 검증자**에게 새 테스트를 비평시킨다. 절차·엔진 표는 `/harness-review`를 그대로 쓰되
 리뷰 프롬프트를 아래 블록으로 교체한다 — 정본은 `src/commands/review-prompts.mjs`의 `testcritic`
 템플릿(루브릭 `integration`)이고 이 블록은 미러다(pin 테스트가 동기화; scope·artifact 경로·focus는 CLI가 채운다).
+엔진은 harness-review 명령 문서의 **실행 전 확인**대로 정한다 — 사용자에게 묻고 돌린다.
 `harness-team review <engine> --framing testcritic --rubric integration`으로 실행하면 CLI가
 `kind=<engine>-testcritic`으로 meta.reviews와 artifact 마커를 남긴다(마커를 손으로 쓰지 않는다 —
 루브릭은 kind를 바꾸지 않고 meta 항목의 `rubric` 필드에만 남는다).

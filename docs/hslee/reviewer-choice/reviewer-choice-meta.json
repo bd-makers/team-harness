@@ -1,0 +1,28 @@
+{
+  "user": "hslee",
+  "task": "reviewer-choice",
+  "created": "2026-12-27",
+  "firstActivatedAt": "2026-12-27T05:53:16.073Z",
+  "baseSha": "2d25c922e9dc9d9af7be82fc89c80285f68b3c23",
+  "status": "open",
+  "closedAt": null,
+  "forcedAt": null,
+  "forcedIssues": null,
+  "reviews": [
+    {
+      "kind": "claude",
+      "engine": "claude",
+      "model": "opus",
+      "scope": "diff",
+      "base": "claude/default-reviewer-claude",
+      "mergeBase": "2d25c922e9dc9d9af7be82fc89c80285f68b3c23",
+      "tip": "2d81d2426377200fc7ac90a53376911360649c02",
+      "at": "2026-12-27T06:18:20.153Z",
+      "exitCode": 0,
+      "outputBytes": 4044,
+      "durationMs": 73432,
+      "sessionId": "87f38b78-e6f8-4eed-a80c-43f2ff5df517",
+      "costUsd": 1.4947032999999998
+    }
+  ]
+}

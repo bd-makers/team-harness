@@ -10,6 +10,8 @@
 ## [Unreleased]
 
 ### Added
+- **팀원별 리뷰어와 실행 전 확인** (task `reviewer-choice`, minor). `harness-team config set reviewer <codex|claude|custom|프로필>`로 개인 리뷰어를 두고, `harness-team review --propose`는 고른 리뷰어만 알려 준다. 리뷰를 부르는 명령 문서는 돌리기 전에 사용자에게 묻고 실패하면 claude로 돌릴지 다시 묻는다. `harness-loop`는 시작할 때 한 번만 묻는다.
+- **호환성 변경: 공식 기본 리뷰어가 claude/opus다.** 엔진을 생략한 `review`는 task 프로필 → 개인 설정 → `reviewers.json` `default` → claude/opus 순이며, codex가 설치돼 있어도 자동으로 고르지 않는다. 종전처럼 codex를 쓰려면 `harness-team config set reviewer codex`(팀 전체는 `reviewers.json` `default`). `--json` 결과의 `probed` 키는 없어진다.
 - **`harness-team sync --no-hooks`** (task `sync-no-hooks`, minor). cursor 미러와 `.harness/cursor-mirror.json`만 갱신하고 post-commit·pre-push 훅 파일은 건드리지 않는다. 훅 관리자(lefthook 등)가 pr-check를 자기 설정으로 돌리는 저장소는 플래그 없는 sync가 관리자 훅 맨 위에 블록을 넣어 검사가 두 번 돌고 정책이 엇갈려 sync를 피했고, 그 결과 `.mdc`를 손으로 써 manifest가 어긋났다(다운스트림 실측). 플래그 없는 동작은 그대로다.
 
 ### Changed

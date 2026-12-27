@@ -50,7 +50,7 @@ export function reviewersConfigIssue(cfg) {
 }
 
 // 반환: { config: null }(파일 없음) | { config }(스키마 통과) | { error }. 파일이 있는데 깨져 있으면 error 다 —
-// 이 함수를 부르는 경로는 프로필을 **고르려는** 경로라, 조용히 null 로 보면 명시 선택이 probe 로 내려간다.
+// 이 함수를 부르는 경로는 프로필을 **고르려는** 경로라, 조용히 null 로 보면 명시 선택이 공식 기본으로 내려간다.
 export async function loadReviewersConfig(targetDir) {
   let text;
   try {

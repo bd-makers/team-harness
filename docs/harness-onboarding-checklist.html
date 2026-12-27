@@ -156,7 +156,7 @@ const PHASES = [
   { t:'git 확인', cmd:'git --version',
     ok:'버전 출력', fail:'없으면 CLI는 돌지만 post-commit handoff · summary 브랜치 감지 · task 전환 diff가 모두 no-op이 됩니다.' },
   { t:'(선택) gh · codex 확인', cmd:'gh --version\ncodex --version',
-    ok:'있으면 좋음', fail:'<code>gh</code>는 ship 이후 <b>사용자가 직접 여는</b> PR 단계용이라 하네스 명령에는 영향이 없습니다. <code>codex</code>가 없으면 리뷰 probe 체인이 <code>claude</code> 엔진으로 내려갑니다.', opt:true },
+    ok:'있으면 좋음', fail:'<code>gh</code>는 ship 이후 <b>사용자가 직접 여는</b> PR 단계용이라 하네스 명령에는 영향이 없습니다. 리뷰어를 고르지 않으면 <code>claude</code>(opus)가 기본이라 <code>codex</code>는 고르는 사람만 필요합니다.', opt:true },
 ]},
 
 { id:'p1', title:'Phase 1 — 내 채널 2개 닫기', mins:'10분',
@@ -222,7 +222,7 @@ const PHASES = [
     ok:'실제로 끝난 시점에 켠다', fail:'미완 <code>- [ ]</code>가 하나라도 남으면 <code>done</code>이 막힙니다.' },
   { t:'(선택) 외부 리뷰를 한 번 돌려 본다', cmd:'/harness-review',
     ok:'<code>harness-team review</code>가 성공한 실행을 <code>meta.reviews[]</code>와 artifact.md <code>## Reviews</code>(출력·마커)에 기록한다 — 당신은 그 아래 판별만 쓴다',
-    fail:'엔진을 안 주면 task 리뷰 프로필 → <code>.harness/reviewers.json</code> <code>default</code> → probe 폴백 체인(codex → claude) 순으로 고릅니다. 실패한 실행은 아무것도 기록하지 않고, 활성 task가 없으면 실행 전에 거부됩니다. <b>기록을 남기지 않은 리뷰는 "안 한 것"</b>으로 칩니다.', opt:true },
+    fail:'엔진을 안 주면 task 리뷰 프로필 → 개인 설정(<code>config set reviewer</code>) → <code>.harness/reviewers.json</code> <code>default</code> → claude/opus 순으로 고르고, 돌리기 전에 사용자에게 묻습니다. 실패한 실행은 아무것도 기록하지 않고, 활성 task가 없으면 실행 전에 거부됩니다. <b>기록을 남기지 않은 리뷰는 "안 한 것"</b>으로 칩니다.', opt:true },
   { t:'task 종결 검증 — ship 뒤 같은 브랜치에서, PR 전에 가드를 통과시킨다', cmd:'/harness-task done',
     ok:'plan 마지막 단계("ship 완료")를 <code>- [x]</code>로 켠 뒤 실행 → 가드만 검증하고 추적 파일은 쓰지 않는다 · 활성 포인터가 비워진다',
     fail:'가드는 판정 창(<code>reopenedAt || firstActivatedAt</code> 이후) 안의 증거를 결정론적으로 검사합니다. 막히면 미완 체크박스·Done evidence 선언부터 보세요. plan 체크박스만 켠 변경은 미커밋으로 세지 않습니다.', gate:true },

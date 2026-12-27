@@ -120,6 +120,8 @@ Raw slash-command 인수:
    줬다는 것은 미커밋 변경이 있다는 뜻이고, 그때 `--scope diff`로 검증하면 **검증자가 ship이 읽은
    것과 다른 것을 본다**(미커밋 변경이 D6 검증에서 통째로 빠진다):
 
+   엔진은 harness-review 명령 문서의 **실행 전 확인**대로 정한다 — 사용자에게 묻고 돌린다.
+
    ```bash
    # 2번 출력이 scope=diff 인 경우
    harness-team review <engine> --framing shipcheck --scope diff --base "$BASE"

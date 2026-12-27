@@ -12,6 +12,7 @@ AI 팀 운영 규범의 근거와 이력. `AGENTS.md`의 역할·프로토콜 �
 drive 주체 = Claude·OpenCode, 리뷰어 = Codex·Gemini.
 독립 리뷰어의 가치는 작성자와의 분리에서 나오므로 리뷰 루프 정착을 우선한다.
 (Codex 하네스 확장 시 D2 재평가 — 그때 driver 승격 검토.)
+(2026-12-27 정정: 공식 기본 리뷰어는 claude/opus(별도 프로세스)다. Codex는 팀원이 고르는 선택지다.)
 
 ## D4 (2026-07-28) — 같은 워킹트리 안에서 쓰기는 단일 스레드
 
@@ -373,3 +374,15 @@ Q1–Q4의 정본은 **저장소의 기계 판독 선언**(버전 파일·lockfi
 *Q5 결과*: Q5는 설치 축(lockfile은 있는데 설치 흔적이 없음, task `env-state-q5`)으로 닫는다. 위 2번의 예 "선언 런타임 대 실제 런타임"은
 **no-go**다 — 파일 읽기만으로 대상 저장소의 실제 런타임을 관측할 수 없다(task `env-runtime-q5`). 런타임 버전 불일치가 원인인
 `environment` 실패가 반복되면 다시 열며, 출발점은 그 task의 spec에 있다.
+
+## D13 (2026-12-27) — 공식 기본 리뷰어는 claude/opus, 팀원별로 고르고, 돌리기 전에 묻는다
+
+엔진을 생략한 리뷰의 순서를 **task 프로필 → 개인 설정(`.harness/config.json` `reviewer`) → `reviewers.json` `default` →
+claude/opus**로 둔다. 설치돼 있다는 이유로 다른 CLI를 자동 선택하지 않는다 — 설치돼 있어도 계정·모델 문제로 실패한다
+(실측: codex 모델 미지원, gemini `UNSUPPORTED_CLIENT`). Gemini는 내장 엔진으로 되돌리지 않고 `custom`으로 쓴다.
+리뷰는 실행 전에 사용자에게 묻고, 실패하면 claude로 돌릴지 다시 묻는다. 자동 작업(`harness-loop`)은 시작할 때 한 번만 묻는다.
+
+- D2의 "리뷰어 = Codex"를 바꾼다. 기본 리뷰어는 작성자와 같은 모델이라 컨텍스트 분리만 있고, vendor 분리는 codex를
+  고른 팀원에게만 남는다.
+- 호환성 변경: `default` 없이 codex 자동 선택에 기대던 환경은 claude/opus가 된다. `config set reviewer codex`로 되돌린다.
+- 확인은 명령 문서의 절차다. CLI는 비대화형이라 강제하지 않는다 — 위치 인자 엔진은 확인된 값으로 본다.
