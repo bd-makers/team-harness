@@ -428,14 +428,15 @@ harness-team rules promote 2 --name api-errors --paths "src/api/**/*.ts"
 ### `/harness-review` · `/harness-adversarial-review` — 외부 read-only 리뷰
 
 엔진 중립 외부 리뷰입니다. 첫 토큰이 엔진(`codex`·`claude`·`custom`)이면 그 엔진으로(`--model <id>`로 모델 지정 — codex·claude만),
-없으면 task 프로필(`task <name> --reviewer <profile>`) → `.harness/reviewers.json`의 `default` → probe 폴백 체인(codex → claude) 순으로
-고릅니다. 프로필은 같은 파일의 `profiles`에 `{ "engine": "codex", "model": "<id>" }` 형태로 둡니다. 실행 모델은 `meta.reviews[].model`에
+없으면 task 프로필(`task <name> --reviewer <profile>`) → 개인 설정(`harness-team config set reviewer <codex|claude|프로필>`) → codex →
+`.harness/reviewers.json`의 `default` → claude/opus 순으로 고릅니다. **돌리기 전에 사용자에게 묻고**, 실패하면 claude로 돌릴지 다시 묻습니다
+(`review --propose`는 고른 리뷰어만 알려 줍니다). 프로필은 같은 파일의 `profiles`에 `{ "engine": "codex", "model": "<id>" }` 형태로 둡니다. 실행 모델은 `meta.reviews[].model`에
 남습니다(`null` = 엔진 기본 모델). 결과는 활성 task의 artifact
 `## Reviews`에 날짜·엔진과 함께 기록되고, 기록 끝의 기계 판독용 마커
 (`<!-- harness:review kind=... -->`)가 `harness-team done` 가드의 `review`·`verify` 증거가 됩니다.
 
 ```bash
-/harness-review                              # 엔진 자동 (task 프로필 → default → codex → claude)
+/harness-review                              # 엔진 자동 — 실행 전에 확인
 /harness-review claude --base origin/develop # claude-only 머신, 브랜치 리뷰
 /harness-review codex --model <id>           # 엔진·모델 명시 (프로필 무시)
 /harness-adversarial-review codex            # 설계·가정에 반박을 시도하는 적대적 프레이밍

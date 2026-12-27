@@ -1,7 +1,7 @@
 ---
 description: "엔진 중립 read-only 외부 리뷰(codex·claude·custom)를 로컬 git 상태에 실행하고 결과를 활성 task의 artifact 'Reviews' 절에 기록"
 phase: Workflow
-argument-hint: '[codex|claude|custom] [--model <id>] [--base <ref>] [focus ...]'
+argument-hint: '[codex|claude|custom] [--model <id>] [--base <ref>] [--propose] [focus ...]'
 ---
 
 이 명령은 AGENTS.md 리뷰 프로토콜의 실행 절차를 하네스가 직접 소유한다.
@@ -25,7 +25,7 @@ Raw slash-command 인수:
 
 ## 실행 절차
 
-1. **엔진 결정** — 우선순위는 ① 엔진 인자(+ `--model`) ② task 프로필 ③ `reviewers.json` `default` ④ probe 폴백 체인이다.
+1. **엔진 결정** — 우선순위는 ① 엔진 인자(+ `--model`) ② task 프로필 ③ 개인 설정 ④ codex ⑤ `reviewers.json` `default` → claude/opus다.
    - **① 엔진 인자**가 있으면 그 엔진을 쓰고 프로필은 읽지도 검사하지도 않는다(완전 명시). `--model <id>`는 이 엔진에 붙는다 —
      `codex`·`claude`에서만 쓰고, `custom`과 함께면 거부한다(셸 템플릿에 실을 자리가 없다). 엔진 인자 없이 `--model`만 주면 거부한다 —
      모델 id는 벤더마다 달라 probe·프로필이 고른 엔진에 붙이지 않는다. 값은 엔진 CLI의 argv 한 칸으로 가므로 빈 값·공백·제어문자·
@@ -36,16 +36,31 @@ Raw slash-command 인수:
      `custom.command` 키를 확인하고, 그 템플릿의 **첫 토큰**을 `command -v`로 확인한다.
      둘 중 하나라도 없으면 아래 custom 절의 스키마로 안내하고 종료한다.
    - **② task 프로필** — 엔진 인자가 없으면 활성 task spec의 `## Done evidence` JSON `"reviewer": "<profile>"`을 본다
-     (`harness-team task <name> --reviewer <profile>`이 생성 때 쓴다 — harness-task 명령 문서). **③ `default`** — task 프로필이 없으면
-     `.harness/reviewers.json`의 `"default"`. 둘 다 아래 custom 절 스키마의 `profiles`에서 `{engine, model}`을 찾는다.
-     ②·③은 사람이 고른 것이라 **조용히 ④로 내려가지 않는다** — 프로필이 없거나, 그 엔진이 PATH에 없거나, `reviewers.json`·
-     Done evidence가 깨졌으면 error로 멈춘다(엔진 인자와 같은 규칙). 막히면 엔진을 위치 인자로 명시한다 — ①은 프로필을 보지 않는다.
-   - **④** 엔진 인자도 프로필도 없으면 **probe 폴백 체인**: `command -v`로 **codex → claude** 순서로
-     탐지해 첫 가용 엔진을 쓴다. claude는 Claude Code 환경에서 항상 존재하므로
-     이 체인은 어느 머신에서든 리뷰어를 보장한다. vendor 분리 리뷰어(codex)를
+     (`harness-team task <name> --reviewer <profile>`이 생성 때 쓴다 — harness-task 명령 문서). 아래 custom 절 스키마의
+     `profiles`에서 `{engine, model}`을 찾는다.
+   - **③ 개인 설정** — `.harness/config.json`의 `"reviewer"`(gitignore — 팀원마다 다르다). `harness-team config set reviewer <값>`으로
+     둔다. 값은 `profiles`의 이름이 먼저이고, 없으면 엔진 이름(`codex`·`claude`·`custom`)이다.
+     ②·③은 사람이 고른 것이라 **조용히 아래로 내려가지 않는다** — 프로필이 없거나, 그 엔진이 PATH에 없거나, `reviewers.json`·
+     `config.json`·Done evidence가 깨졌으면 error로 멈춘다(엔진 인자와 같은 규칙). 막히면 엔진을 위치 인자로 명시한다 — ①은 프로필을 보지 않는다.
+   - **④ codex** — `command -v`로 있으면 codex를 고른다. `default` 프로필의 엔진이 codex면 그 프로필(모델 포함)을 쓴다.
+   - **⑤ 마지막 대안** — codex가 없으면 `.harness/reviewers.json`의 `"default"` 프로필, 그것도 없거나 그 엔진을 못 쓰면
+     **claude · opus**다. claude는 Claude Code 환경에서 항상 존재하므로 어느 머신에서든 리뷰어가 있다. vendor 분리 리뷰어(codex)를
      우선하고, 컨텍스트 분리만 제공하는 claude가 마지막이다(엔진 표의 한계 참조).
      Gemini는 하네스 멤버가 아니다(플러그인 저장소 `docs/decisions.md` D7) — 필요하면 `custom`으로 등록한다.
-     `custom`은 체인에 포함되지 않는다 — 엔진 인자나 `custom` 프로필(②·③)로만 고른다.
+     `custom`은 probe하지 않는다 — 엔진 인자나 `custom` 프로필(②·③·⑤)로만 고른다.
+   - probe는 설치 여부만 본다. 인증·모델 접근은 실행해 봐야 안다 — 실패 처리는 아래 "실행 전 확인".
+
+   **실행 전 확인 (필수)** — 리뷰는 사용자에게 묻고 돌린다. 기본값(claude)이어도 마찬가지다. CLI는 비대화형으로 실행되므로
+   스스로 묻지 않는다 — 이 확인은 명령을 따르는 에이전트의 몫이다.
+
+   1. `harness-team review --propose --json`(`--model` 없이)으로 제안 리뷰어를 받는다. 엔진을 실행하지 않고 아무것도 기록하지 않는다.
+      사용자가 이번 요청에 엔진을 이미 적었으면(`/harness-review codex`) 그것이 답이다 — 다시 묻지 않는다.
+   2. `AskUserQuestion`으로 "<엔진 · 모델>로 리뷰를 돌릴까요?"를 묻는다. 선택지: 제안대로 · `available`의 다른 엔진 · 리뷰하지 않음.
+   3. 동의한 리뷰어를 위치 인자로 실행한다(제안대로면 `proposal.command`, framing·scope 등 다른 인수는 그대로 붙인다).
+   4. 실행이 실패하면 claude · opus로 대신 돌릴지 **다시 묻는다**. 동의 없이 바꿔 돌리지 않는다.
+
+   `/harness-loop` 같은 자동 작업은 **시작할 때 한 번만** 묻고(실패 시 claude 대체 동의 포함) 중간에는 멈추지 않는다.
+   물을 수 없는 세션이면 돌리지 않고 `리뷰: 미실행 (확인 못 함)`으로 보고한다.
 
 2. **Scope 결정** — `git status --short`가 dirty면 `worktree` scope다 — base와의 **merge-base 대비 작업 트리 전체**
    (merge-base 이후 커밋 + 미커밋 + untracked)가 리뷰 대상이다.
@@ -300,7 +315,7 @@ End with a verdict that lists every fail. <focus arguments, if any>
 ## 예시
 
 ```bash
-# 엔진 자동 (task 프로필 → reviewers.json default → probe 체인: codex → claude)
+# 엔진 자동 (task 프로필 → 개인 설정 → codex → default → claude/opus) — 실행 전에 묻는다
 /harness-review
 
 # claude-only 머신에서 명시 호출, origin/develop 대비 브랜치 리뷰

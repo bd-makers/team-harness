@@ -33,6 +33,7 @@ scenario breaks. Separate real blockers from theoretical concerns in your verdic
 If the approach survives your objections, say so explicitly. <focus arguments, if any>
 ```
 
+엔진은 harness-review 명령 문서의 **실행 전 확인**대로 정한다 — 사용자에게 묻고 돌린다.
 실행은 `harness-team review <engine> --framing adversarial [--base <ref>] [focus ...]`로 한다 — CLI가 위
 템플릿을 채워 엔진에 넘기고 `kind=<engine>-adversarial`(예: `codex-adversarial`)로 meta.reviews와
 artifact 마커를 남긴다. 프롬프트를 손으로 옮겨 쓰지 않는다(`--prompt-file`은 다른 프롬프트를 쓸 때의

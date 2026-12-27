@@ -116,7 +116,7 @@ test('reviewersConfigIssue: profiles·default 스키마 — 최상위 다른 키
 
 // ─── 우선순위 ───────────────────────────────────────────────────────────────
 
-test('resolveReviewer: ① 위치 인자 > ② task 프로필 > ③ default > ④ probe 체인', async () => {
+test('resolveReviewer: ① 위치 인자 > ② task 프로필 > ③ 개인 설정 > ④ codex > ⑤ default → claude/opus', async () => {
   const { dir } = await makeFixture();
   try {
     const spec = specWith({ version: 1, reviewer: 'deep' });
@@ -126,8 +126,11 @@ test('resolveReviewer: ① 위치 인자 > ② task 프로필 > ③ default > �
       { engine: 'codex', model: null }, '① 모델 없이도 프로필 무시');
     assert.deepEqual(await resolveReviewer({ spec, targetDir: dir, which: only('codex', 'claude') }),
       { engine: 'codex', model: 'gpt-5.5', profile: 'deep', source: 'task' }, '② task 프로필이 default 를 이긴다');
-    assert.deepEqual(await resolveReviewer({ spec: specWith({ version: 1, tests: 'required' }), targetDir: dir, which: only('codex', 'claude') }),
-      { engine: 'claude', model: 'claude-haiku-5-5', profile: 'fast', source: 'default' }, '③ task 프로필 없으면 default');
+    const none = specWith({ version: 1, tests: 'required' });
+    assert.deepEqual(await resolveReviewer({ spec: none, targetDir: dir, which: only('codex', 'claude') }),
+      { engine: 'codex', probed: true, model: null }, '④ codex 가 있으면 default 보다 먼저');
+    assert.deepEqual(await resolveReviewer({ spec: none, targetDir: dir, which: only('claude') }),
+      { engine: 'claude', model: 'claude-haiku-5-5', profile: 'fast', source: 'default' }, '⑤ codex 가 없으면 default');
     assert.deepEqual(await resolveReviewer({ spec: specWith({ version: 1, reviewer: 'plain' }), targetDir: dir, which: only('codex', 'claude') }),
       { engine: 'claude', model: null, profile: 'plain', source: 'task' }, 'model 없는 프로필은 null');
   } finally { await rm(dir, { recursive: true, force: true }); }
@@ -135,13 +138,13 @@ test('resolveReviewer: ① 위치 인자 > ② task 프로필 > ③ default > �
   const bare = await makeFixture({ reviewers: { custom: { command: 'x {prompt}' } } });
   try {
     assert.deepEqual(await resolveReviewer({ spec: null, targetDir: bare.dir, which: only('codex', 'claude') }),
-      { engine: 'codex', probed: true, model: null }, '④ 프로필·default 없으면 probe 체인(D2 불변)');
+      { engine: 'codex', probed: true, model: null }, '④ 프로필·default 없으면 probe 체인');
   } finally { await rm(bare.dir, { recursive: true, force: true }); }
 
   const none = await makeFixture({ reviewers: null });
   try {
     assert.deepEqual(await resolveReviewer({ spec: null, targetDir: none.dir, which: only('claude') }),
-      { engine: 'claude', probed: true, model: null }, '④ reviewers.json 이 없으면 종전과 같다');
+      { engine: 'claude', probed: true, model: 'opus' }, '⑤ default 가 없으면 claude/opus');
   } finally { await rm(none.dir, { recursive: true, force: true }); }
 });
 
@@ -150,8 +153,6 @@ test('resolveReviewer: 고른 프로필(②·③)의 엔진이 없으면 error �
   try {
     const task = await resolveReviewer({ spec: specWith({ version: 1, reviewer: 'deep' }), targetDir: dir, which: only('claude') });
     assert.match(task.error, /프로필 "deep"\(task\).*codex CLI 가 PATH 에 없음/);
-    const dflt = await resolveReviewer({ spec: null, targetDir: dir, which: only('codex') });
-    assert.match(dflt.error, /프로필 "fast"\(default\).*claude CLI 가 PATH 에 없음/);
     const missing = await resolveReviewer({ spec: specWith({ version: 1, reviewer: 'nope' }), targetDir: dir, which: only('codex', 'claude') });
     assert.match(missing.error, /"nope"/);
     assert.equal(missing.profileError, true);
@@ -174,6 +175,53 @@ test('resolveReviewer: 깨진 reviewers.json·Done evidence 는 엔진 생략 �
     assert.match(invalid.error, /Done evidence/);
     assert.deepEqual(await resolveReviewer({ requested: 'claude', spec: specWith({ version: 1, reviewer: 7 }), targetDir: dir, which: only('claude') }),
       { engine: 'claude', model: null });
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('resolveReviewer: ③ 개인 설정 reviewer — 프로필 이름 또는 엔진, task 프로필 아래·probe 위', async () => {
+  const { dir } = await makeFixture();
+  const set = (reviewer) => writeFile(join(dir, '.harness/config.json'), JSON.stringify({ user: 'tester', reviewer }));
+  const both = only('codex', 'claude');
+  try {
+    await set('plain');
+    assert.deepEqual(await resolveReviewer({ spec: null, targetDir: dir, which: both }),
+      { engine: 'claude', model: null, profile: 'plain', source: 'personal' });
+    assert.equal((await resolveReviewer({ spec: specWith({ version: 1, reviewer: 'deep' }), targetDir: dir, which: both })).source, 'task');
+    await set('claude');
+    assert.deepEqual(await resolveReviewer({ spec: null, targetDir: dir, which: both }),
+      { engine: 'claude', model: null, source: 'personal' });
+    await set('codex');
+    assert.match((await resolveReviewer({ spec: null, targetDir: dir, which: only('claude') })).error, /개인 설정 reviewer "codex"/, '조용히 내려가지 않는다');
+    await set('nope');
+    assert.equal((await resolveReviewer({ spec: null, targetDir: dir, which: both })).profileError, true);
+    await writeFile(join(dir, '.harness/config.json'), '{ broken');
+    assert.match((await resolveReviewer({ spec: null, targetDir: dir, which: both })).error, /config\.json/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('resolveReviewer: codex 를 고를 때 default 가 codex 프로필이면 그 모델을 쓴다', async () => {
+  const { dir } = await makeFixture({ reviewers: { ...PROFILES, default: 'deep' } });
+  try {
+    assert.deepEqual(await resolveReviewer({ spec: null, targetDir: dir, which: only('codex', 'claude') }),
+      { engine: 'codex', model: 'gpt-5.5', profile: 'deep', source: 'default' });
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('review --propose: 제안만 하고 엔진을 실행하거나 기록하지 않는다 (활성 task 없이도)', async () => {
+  const { dir, taskDir } = await makeFixture({ reviewers: null });
+  try {
+    const before = await readFile(join(taskDir, 'demo-artifact.md'), 'utf8');
+    const r = await review(dir, { flags: { propose: true } });
+    assert.equal(r.exitCode, undefined, r.logs.join('\n'));
+    assert.equal(r.calls.length, 0);
+    assert.ok(r.logs.some(l => l.includes('`harness-team review codex`')), r.logs.join('\n'));
+    assert.equal(await readFile(join(taskDir, 'demo-artifact.md'), 'utf8'), before);
+    assert.deepEqual((await readTaskMeta(dir, 'tester', 'demo')).reviews, []);
+
+    await rm(join(dir, '.harness/active.json'));
+    const bare = await review(dir, { flags: { propose: true }, which: only('claude') });
+    assert.equal(bare.exitCode, undefined, bare.logs.join('\n'));
+    assert.ok(bare.logs.some(l => l.includes('`harness-team review claude --model opus`')), bare.logs.join('\n'));
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
@@ -264,7 +312,7 @@ test('review (엔진 생략): custom 프로필은 custom.command 로 돈다', as
   const { dir } = await makeFixture({ reviewers: { custom: { command: `${fake} {prompt}` }, profiles: { mine: { engine: 'custom' } }, default: 'mine' } });
   const { logs, restore } = captureLogs();
   try {
-    const { exitCode } = await withExit(() => runReview({ targetDir: dir, flags: {}, taskArgs: [] }));
+    const { exitCode } = await withExit(() => runReview({ targetDir: dir, flags: {}, taskArgs: [] }, { which: only(fake) }));
     assert.equal(exitCode, undefined, logs.join('\n'));
     const [entry] = (await readTaskMeta(dir, 'tester', 'demo')).reviews;
     assert.deepEqual([entry.engine, entry.kind, entry.model], ['custom', 'custom', null]);
@@ -394,8 +442,8 @@ test('review (엔진 생략): spec 을 읽지 못하면(ENOENT 아님) default �
   } finally { await rm(dir, { recursive: true, force: true }); }
   const missing = await makeFixture();
   try {
-    const r = await review(missing.dir);
-    assert.equal(r.calls[0].engine, 'claude', 'spec 이 없으면(ENOENT) task 프로필 없음 → default(fast)');
+    const r = await review(missing.dir, { which: only('claude') });
+    assert.equal(r.calls[0].model, 'claude-haiku-5-5', 'spec 이 없으면(ENOENT) task 프로필 없음 → default(fast)');
   } finally { await rm(missing.dir, { recursive: true, force: true }); }
 });
 

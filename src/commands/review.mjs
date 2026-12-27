@@ -22,13 +22,16 @@ import { RUBRICS, findFramingTemplate } from './review-prompts.mjs';
 import { resolveDefaultRef } from './remote-task.mjs';
 import { taskFileRel, taskFilePath } from '../task-paths.mjs';
 import { buildEnvelope, buildErrorPacket, emitObservation, renderErrorPacket } from '../observation.mjs';
+import { readConfigStrict } from '../user-config.mjs';
 import { ENGINES, REVIEWERS_REL, modelIssue, loadReviewersConfig, findProfile } from '../reviewers-config.mjs';
 
 const pexec = promisify(execFile);
 
 export { ENGINES };
-// probe 폴백 체인. custom은 체인에 없다 — 엔진 인자나 custom 프로필(task·default)로만 고른다.
+// probe 폴백 체인. custom은 체인에 없다 — 엔진 인자나 custom 프로필(task·개인·default)로만 고른다.
 export const PROBE_CHAIN = ['codex', 'claude'];
+// 체인 끝(claude)에 default 프로필이 없을 때 쓰는 모델.
+export const FALLBACK_CLAUDE_MODEL = 'opus';
 // artifact에 넣는 출력 상한. 초과분은 잘라내고 잘랐다고 적는다 — 조용한 절단은 "다 봤다"로 읽힌다.
 export const REVIEW_OUTPUT_MAX_BYTES = 16 * 1024;
 
@@ -244,9 +247,10 @@ export async function resolveEngine(requested, { targetDir, which: probe = which
 }
 
 // 리뷰어 결정 — harness-review.md 1단계의 우선순위. ① 위치 인자 엔진(+ `--model`)은 완전 명시라 프로필을 읽지 않는다.
-// ② task 프로필(spec Done evidence `"reviewer"`) ③ reviewers.json `"default"` ④ probe 체인(D2 불변).
-// ②·③ 은 사람이 고른 것이라 엔진이 PATH 에 없거나 설정이 깨졌으면 error 다 — 조용히 ④ 로 내려가면 "이 task 는 이 리뷰어"가
-// 거짓이 된다(위치 인자 엔진과 같은 규칙). `resolveEngine` 의 반환 모양은 그대로 두고 그 위에 얹는다.
+// ② task 프로필(spec Done evidence `"reviewer"`) ③ 개인 설정(`.harness/config.json` `reviewer`) ④ probe 체인의 claude 앞 엔진
+// ⑤ reviewers.json `"default"` → claude/opus. ②·③ 은 사람이 고른 것이라 엔진이 PATH 에 없거나 설정이 깨졌으면 error 다 —
+// 조용히 내려가면 "이 리뷰어"가 거짓이 된다(위치 인자 엔진과 같은 규칙). ④ 에서 고른 엔진이 default 프로필의 엔진이면
+// 그 프로필(모델 포함)을 쓴다. `resolveEngine` 의 반환 모양은 그대로 두고 그 위에 얹는다.
 // spec: 활성 task 의 spec 본문(없으면 null). 반환: { engine, command?, model, profile?, source?, probed? } 또는 { error, profileError? }.
 export async function resolveReviewer({ requested, model = null, spec = null, targetDir, which: probe = which } = {}) {
   if (requested) {
@@ -263,19 +267,50 @@ export async function resolveReviewer({ requested, model = null, spec = null, ta
   }
   const loaded = await loadReviewersConfig(targetDir);
   if (loaded.error) return { error: loaded.error, profileError: true };
-  const source = taskProfile !== undefined ? 'task' : loaded.config && loaded.config.default !== undefined ? 'default' : null;
-  if (!source) {
-    const resolved = await resolveEngine(undefined, { targetDir, which: probe });
-    return resolved.error ? resolved : { ...resolved, model: null };
+
+  const useProfile = async (name, profile, source) => {
+    const resolved = await resolveEngine(profile.engine, { targetDir, which: probe });
+    if (resolved.error) return { error: `프로필 "${name}"(${source}): ${resolved.error}` };
+    return { ...resolved, model: profile.model ?? null, profile: name, source };
+  };
+
+  if (taskProfile !== undefined) {
+    const profile = findProfile(loaded.config, taskProfile);
+    if (!profile) {
+      return { error: `task spec 이 고른 리뷰 프로필 "${taskProfile}" 이 ${REVIEWERS_REL} profiles 에 없음`, profileError: true };
+    }
+    return useProfile(taskProfile, profile, 'task');
   }
-  const name = source === 'task' ? taskProfile : loaded.config.default;
-  const profile = findProfile(loaded.config, name);
-  if (!profile) {
-    return { error: `task spec 이 고른 리뷰 프로필 "${name}" 이 ${REVIEWERS_REL} profiles 에 없음`, profileError: true };
+
+  // 개인 설정 — 팀원마다 다른 값. 프로필 이름이 먼저이고, 없으면 엔진 이름으로 읽는다.
+  let personal;
+  try { personal = (await readConfigStrict(targetDir)).reviewer; } catch (err) {
+    return { error: err.message, profileError: true };
   }
-  const resolved = await resolveEngine(profile.engine, { targetDir, which: probe });
-  if (resolved.error) return { error: `프로필 "${name}"(${source}): ${resolved.error}` };
-  return { ...resolved, model: profile.model ?? null, profile: name, source };
+  if (personal !== undefined) {
+    const profile = typeof personal === 'string' ? findProfile(loaded.config, personal) : null;
+    if (profile) return useProfile(personal, profile, 'personal');
+    if (!ENGINES.includes(personal)) {
+      return { error: `.harness/config.json 의 reviewer ${JSON.stringify(personal)} 는 ${REVIEWERS_REL} profiles 이름도 엔진(${ENGINES.join('|')})도 아님`, profileError: true };
+    }
+    const resolved = await resolveEngine(personal, { targetDir, which: probe });
+    if (resolved.error) return { error: `개인 설정 reviewer "${personal}": ${resolved.error}` };
+    return { ...resolved, model: null, source: 'personal' };
+  }
+
+  const defaultName = loaded.config?.default;
+  const fallback = defaultName === undefined ? null : findProfile(loaded.config, defaultName);
+  for (const candidate of PROBE_CHAIN.filter(e => e !== 'claude')) {
+    if (!(await probe(candidate, process.env, targetDir))) continue;
+    if (fallback?.engine === candidate) return useProfile(defaultName, fallback, 'default');
+    return { engine: candidate, probed: true, model: null };
+  }
+  if (fallback) {
+    const resolved = await useProfile(defaultName, fallback, 'default');
+    if (!resolved.error) return resolved;
+  }
+  if (await probe('claude', process.env, targetDir)) return { engine: 'claude', probed: true, model: FALLBACK_CLAUDE_MODEL };
+  return { error: `probe 폴백 체인(${PROBE_CHAIN.join(' → ')})에서 가용 엔진을 찾지 못함` };
 }
 
 // env 는 호출 하나에만 준다 — 기본값(undefined)은 process.env 그대로다.
@@ -490,6 +525,33 @@ function emitError(json, summary, packet) {
   return { recorded: false, error: summary };
 }
 
+// 실행할 리뷰어를 알려 주기만 한다. CLI 는 에이전트가 비대화형으로 부르므로 스스로 묻지 못한다 — 확인은 명령 문서가
+// 사용자에게 받고, 동의한 값을 `command` 그대로(위치 인자 엔진 + --model) 실행한다.
+async function emitProposal(json, resolved, { targetDir, which: probe }) {
+  const { engine, model = null, profile = null, probed = false } = resolved;
+  const source = resolved.source ?? (probed ? 'probe' : 'argument');
+  const available = [];
+  for (const candidate of PROBE_CHAIN) {
+    if (await probe(candidate, process.env, targetDir)) available.push(candidate);
+  }
+  const command = `harness-team review ${engine}${model ? ` --model ${model}` : ''}`;
+  const summary = `제안: ${engine}${model ? ` · ${model}` : ''} (${source}${profile ? ` · 프로필 ${profile}` : ''}) — 실행하지 않았다`;
+  if (json) {
+    emitObservation(buildEnvelope({
+      command: 'review',
+      status: 'success',
+      summary,
+      nextActions: [`사용자에게 확인한 뒤 \`${command}\``],
+      extra: { recorded: false, proposal: { engine, model, profile, source, command }, available },
+    }));
+  } else {
+    console.log(`review: ${summary}`);
+    console.log(`available: ${available.join(', ') || '(none)'}`);
+    console.log(`next: 사용자에게 확인한 뒤 \`${command}\``);
+  }
+  return { recorded: false, reason: 'proposal', engine, model, source };
+}
+
 export async function runReview(ctx, deps = {}) {
   const flags = ctx.flags || {};
   const json = !!flags.json;
@@ -498,7 +560,9 @@ export async function runReview(ctx, deps = {}) {
   const focus = requestedEngine ? positional.slice(1) : positional;
 
   const active = await readActive(ctx.targetDir);
-  if (!active || !active.task) {
+  // --propose 는 판정만 한다(실행·기록 없음) — 활성 task 가 없어도 답할 수 있다.
+  const propose = !!flags.propose;
+  if (!propose && (!active || !active.task)) {
     return emitError(json, '활성 task 없음', buildErrorPacket({
       cause: '.harness/active.json 에 활성 task가 없어 리뷰 증거를 기록할 곳이 없음',
       retry: '`harness-team task <name>` 로 task를 활성화한 뒤 다시 실행',
@@ -551,7 +615,7 @@ export async function runReview(ctx, deps = {}) {
 
   // 엔진 생략 경로만 spec 을 읽는다(task 프로필). 위치 인자 엔진은 프로필을 보지 않는다.
   let spec = null;
-  if (!requestedEngine) {
+  if (!requestedEngine && active?.task) {
     // 없는 spec 만 "task 프로필 없음"이다. 권한·I/O 실패를 없음으로 보면 task 가 고른 리뷰어를 조용히 건너뛴다.
     try { spec = await readFile(taskFilePath(ctx.targetDir, active.user, active.task, 'spec.md'), 'utf8'); } catch (err) {
       if (err.code !== 'ENOENT') {
@@ -579,6 +643,7 @@ export async function runReview(ctx, deps = {}) {
       stop: '가용 엔진이 없으면 리뷰를 건너뛰지 말고 사용자에게 알릴 것 — 고른 프로필을 다른 엔진으로 바꿔 돌리지 말 것',
     }));
   }
+  if (propose) return emitProposal(json, resolved, { targetDir: ctx.targetDir, which: deps.which ?? which });
   const { engine, command } = resolved;
 
   const kindResult = buildReviewKind(engine, flags.framing);
@@ -689,7 +754,9 @@ export async function runReview(ctx, deps = {}) {
     return emitError(json, `${engine} 이 ${how} 로 끝남`, buildErrorPacket({
       cause: [`${engine} ${how}`, ...tailLines(output).map(l => `stdout: ${l}`), ...tailLines(result.stderr).map(l => `stderr: ${l}`)],
       retry: '원인을 해소한 뒤 같은 명령을 다시 실행',
-      alternatives: ['다른 엔진을 명시한다: `harness-team review claude`'],
+      alternatives: [engine === 'claude'
+        ? 'claude CLI 의 인증·모델 설정을 확인한다'
+        : `사용자에게 claude/${FALLBACK_CLAUDE_MODEL} 로 대신 돌릴지 묻고, 동의하면 \`harness-team review claude --model ${FALLBACK_CLAUDE_MODEL}\``],
       safeDefault: '증거는 기록되지 않았다 — meta.reviews 와 artifact 는 그대로다',
       stop: '실패한 실행을 리뷰로 치지 말 것',
     }));

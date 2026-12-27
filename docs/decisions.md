@@ -373,3 +373,15 @@ Q1–Q4의 정본은 **저장소의 기계 판독 선언**(버전 파일·lockfi
 *Q5 결과*: Q5는 설치 축(lockfile은 있는데 설치 흔적이 없음, task `env-state-q5`)으로 닫는다. 위 2번의 예 "선언 런타임 대 실제 런타임"은
 **no-go**다 — 파일 읽기만으로 대상 저장소의 실제 런타임을 관측할 수 없다(task `env-runtime-q5`). 런타임 버전 불일치가 원인인
 `environment` 실패가 반복되면 다시 열며, 출발점은 그 task의 spec에 있다.
+
+## D13 (2026-12-27) — 리뷰어는 팀원별로 고르고, 돌리기 전에 묻는다
+
+엔진을 생략한 리뷰의 순서를 **task 프로필 → 개인 설정(`.harness/config.json` `reviewer`) → codex →
+`reviewers.json` `default` → claude/opus**로 둔다. 리뷰는 기본값이어도 실행 전에 사용자에게 묻고, 실패하면 claude로
+돌릴지 다시 묻는다. 자동 작업(`harness-loop`)은 시작할 때 한 번만 묻는다. 근거: 팀원마다 쓸 수 있는 프로바이더가 달라
+팀 공유 `default` 하나로는 맞지 않는다.
+
+- 호환성 변경: `default`가 codex보다 앞서던 순서가 뒤로 갔다. codex가 있는 머신에서 `default`가 claude·custom이면 이제
+  codex가 제안된다(`default`가 codex 프로필이면 그 모델을 그대로 쓴다). 종전 동작은 개인 설정으로 둔다.
+- `default`가 없는 claude 폴백은 엔진 기본 모델이 아니라 `opus`를 쓴다.
+- 확인은 명령 문서의 절차다. CLI는 비대화형이라 강제하지 않는다 — 위치 인자 엔진은 확인된 값으로 본다.

@@ -157,7 +157,7 @@ Anthropic "Effective harnesses for long-running agents"(세션 간 진행 산출
   - **있으면: Agent teams · cross-session messages.** 병렬 Dev가 필요할 때. 이때 각 Dev는 격리 worktree(D5)에서만 쓴다.
   - 세션에 없는 수단은 건너뛰고, 어떤 수단으로 돌았는지 artifact에 한 줄 남긴다.
 - **Codex의 자리**: v1 권장은 **Codex = QA·R3 검증자**(엔진이 달라 자기 승인 편향이 없다). Codex가 없으면 Claude 엔진으로 대신한다
-  (`harness-review`의 기존 codex → claude 폴백과 같다). Codex를 오케스트레이터로 쓰려면
+  (`harness-review`의 codex → claude 순서와 같다. 돌리기 전에 사용자에게 묻는다). Codex를 오케스트레이터로 쓰려면
   D2(drive = Claude)와 D9(Codex 강제력은 SessionStart만)를 먼저 고쳐야 한다 — 별도 결정.
 - **워크트리 (2026-10-05 결정)**: 워크트리로 할지는 **task를 정의할 때** 정한다. 처음부터 워크트리 안에서 task를 만들면
   활성 task 포인터(`.harness/active.json`)와 문서가 그 워크트리에 생기므로 "워크트리로 넘어가면 task가 없다"는 문제가 생기지 않는다.

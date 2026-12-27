@@ -60,6 +60,8 @@
 아래 **코드 리뷰 기준**을 따릅니다.
 리뷰 결과(요약·발견·조치)는 활성 task의 `<name>-artifact.md` **## Reviews** 섹션에
 날짜와 함께 남깁니다 — 남기지 않은 리뷰는 "안 한 것"으로 간주합니다.
+리뷰는 **돌리기 전에 어떤 리뷰어로 돌릴지 사용자에게 묻습니다**. 팀원별 리뷰어는 `harness-team config set reviewer <codex|claude|프로필>`로
+두고, 없으면 codex → claude/opus 순으로 제안합니다.
 <!-- harness:section="roles" end -->
 
 <!-- harness:section="protocol" begin -->

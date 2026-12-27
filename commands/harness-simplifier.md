@@ -51,7 +51,8 @@ Propose removals only — never new abstractions. End with a verdict that lists 
 
 검증자의 발견은 주장이다 — driver(현재 세션)가 각 제거안을 재현·판별해 위 절차 3번대로
 사용자 승인 후 **driver가** plan.md를 수정한다. 검증자는 어떤 파일도 고치지 않는다
-(자동 수정 루프 금지 — 제거"안"까지가 검증자의 몫이다). 실행은 `harness-team review <engine> --framing simplifier [focus ...]`로 한다 — scope는
+(자동 수정 루프 금지 — 제거"안"까지가 검증자의 몫이다). 엔진은 harness-review 명령 문서의 **실행 전 확인**대로 정한다 — 사용자에게 묻고 돌린다.
+실행은 `harness-team review <engine> --framing simplifier [focus ...]`로 한다 — scope는
 task-docs가 기본값이라 명시하지 않아도 되고, 다른 scope를 주면 CLI가 거부한다.
 CLI가 meta.reviews와 artifact `## Reviews`에 아래 형태의 마커를 남기고, 에이전트는 그 블록 아래에
 판별 결과를 산문으로 쓴다(마커를 손으로 쓰지 않는다):
