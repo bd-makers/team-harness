@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import {
   runReview, buildPrompt, buildReviewKind, posixSingleQuote, fenceFor, truncateOutput,
   renderReviewBlock, resolveEngine, REVIEW_PROMPT_TEMPLATE, REVIEW_OUTPUT_MAX_BYTES,
+  CLAUDE_REVIEW_SESSION_FACTS, withReviewSessionFacts,
 } from '../src/commands/review.mjs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -169,6 +170,13 @@ test('공용 리뷰 프롬프트 상수 ↔ commands/harness-review.md text 블�
   assert.ok(w.includes('Scope: working tree changes.') && w.endsWith('say so explicitly.'));
   const custom = buildPrompt({ scope: 'task-docs', focus: ['f'], promptText: 'MY PROMPT\n' });
   assert.equal(custom, 'MY PROMPT\nf');
+});
+
+test('claude 엔진의 템플릿 프롬프트에만 세션 사실 줄이 앞에 붙는다', () => {
+  assert.equal(withReviewSessionFacts({ engine: 'claude', prompt: 'P' }), `${CLAUDE_REVIEW_SESSION_FACTS}\nP`);
+  assert.equal(withReviewSessionFacts({ engine: 'codex', prompt: 'P' }), 'P');
+  assert.equal(withReviewSessionFacts({ engine: 'custom', prompt: 'P' }), 'P');
+  assert.equal(withReviewSessionFacts({ engine: 'claude', prompt: 'P', promptText: 'P' }), 'P');
 });
 
 test('task-docs 는 --prompt-file 필수, 활성 task 없으면 실행 전 거부', async () => {

@@ -196,6 +196,9 @@ claude -p --permission-mode plan --model <id> "<공용 리뷰 프롬프트>"
 ```
 
 `plan` 모드가 read-only를 강제한다 — 쓰기 도구는 차단되고 read-only git 명령은 프롬프트 없이 실행된다.
+claude 엔진에는 CLI가 템플릿 프롬프트 앞에 세션 사실 한 줄(`CLAUDE_REVIEW_SESSION_FACTS` — 승인이 필요한 명령은
+쓸 수 없으니 검증하지 못한 것을 판정에 적고, artifact 기록은 CLI 몫)을 붙인다. `--prompt-file`로 준 프롬프트와
+codex·custom 엔진에는 붙이지 않는다.
 
 > **인증은 환경에 따라 다르다(실측).** 원격 컨테이너 세션에서는 부모 세션의 인증을 **상속했다**
 > (2026-08-21·2026-09-10; 0.37.0 dogfood 리뷰가 그 경로로 돌았다). 데스크톱 앱 세션에서는 **상속하지 않는다** —
