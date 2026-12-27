@@ -1,0 +1,6 @@
+{
+  "profiles": {
+    "claude-opus": { "engine": "claude", "model": "opus" }
+  },
+  "default": "claude-opus"
+}
