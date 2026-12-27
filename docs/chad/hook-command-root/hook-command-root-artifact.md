@@ -72,5 +72,67 @@
 - P3-1·P3-4 그대로 둠: 경로 변환만 거절하고 boundary 추가를 수락하는 경우와 `settings.local.json`에 같은 훅을 따로 둔 경우다.
 - 테스트 구멍: 지적한 회귀마다 테스트를 추가했다. 경로 변경 거절 경로는 추가하지 않았다.
 
+### 2026-12-27T05:44:44.846Z — claude (harness-team review)
+
+- engine: claude · model: opus · scope: diff · base: refs/remotes/origin/main · mergeBase: c5258f9cd6627adf7cd5666373684c4bbbe6fa47 · tip: 00034a57839f4ade976da59b7db3e42f4a554f1c · exit 0 · 3506 B
+
+```text
+**P1과 P2는 없고 P3만 4건입니다. 이전 P2 3건은 보고된 시나리오에서 모두 고쳐졌고, 병합 회귀도 찾지 못했습니다.**
+
+## P3 (nit)
+
+1. **`active.json`이 없으면 하위 폴더의 `session-context`는 여전히 루트를 찾지 못합니다** (`src/hook-target.mjs:26`)
+   - 이 파일은 gitignore 대상이라 새 clone이나 worktree에는 없습니다. 그러면 현재 폴더로 돌아갑니다. `active.json`이 없는 checkout의 `docs/`에서 탐색하니 결과가 `docs/`였습니다.
+   - 코드상 재개 후보도 `docs/docs`에서 찾으므로 목록이 빠지고 새 task 생성을 권하게 됩니다. 확인한 checkout에는 미완 task가 없어 목록이 빠지는 것은 재현하지 못했습니다.
+   - 기존 동작이 남은 것이며 회귀는 아닙니다.
+
+2. **하위 폴더의 `active.json`은 아직 루트의 활성 task를 가립니다** (`src/hook-target.mjs:14-15`)
+   - `packages/a`에서 `task`를 실행하면 그 아래의 `boundary checkpoint`는 그 폴더를 대상으로 삼습니다. 이때 루트 task의 plan 편집은 검사 없이 통과합니다(코드 추적).
+   - `done` 뒤에도 내용이 `null`인 파일이 남아 계속 가립니다.
+   - `artifact.md:69`의 "P2-2 고침"은 `gate`에만 온전히 맞으므로, 남은 범위를 적어 두시기를 권합니다.
+
+3. **`migrate`가 바꾸지 않은 상대 경로 훅을 "up to date"로 보고합니다** (`src/commands/migrate.mjs:772`)
+   - `args`가 있는 훅을 건너뛰는 것은 맞습니다. 다만 상대 경로라 하위 폴더에서는 계속 실패하는데 안내가 없습니다. `bash ./.claude/hooks/x.sh` 형태도 같습니다.
+   - 남은 상대 경로를 한 줄로 알리면 충분합니다.
+
+4. **`boundary-checkpoint.sh`는 템플릿 배선으로 실행하는 테스트가 없습니다** (`tests/hook-target.test.mjs:109-114,125`)
+   - 셸 훅 6개 중 5개만 템플릿 command로 실행하고, 이 훅은 CLI를 직접 호출합니다. 경로 형식은 다른 테스트가 확인하므로 위험은 작습니다.
+
+## 이전 지적 확인
+
+| 항목 | 결과 |
+|---|---|
+| `args` 훅 (P2-1) | 고쳐짐. 변환 전후가 같습니다. 공식 문서도 `args`가 있으면 셸 없이 실행한다고 설명합니다. |
+| 중첩 `.harness` (P2-2) | `gate`는 고쳐짐. `gates.json`만 표식으로 봅니다. `active.json` 쪽은 위 2번이 남습니다. |
+| `session-context` (P2-3) | `active.json`이 있으면 고쳐짐. 이 worktree의 `docs/`에서 활성 task가 나왔습니다. 없으면 위 1번입니다. |
+| git 저장소 밖 (P3-3) | 고쳐짐. 위 폴더의 표식을 쓰지 않습니다. |
+
+**병합 회귀 확인:** `settings.json` 템플릿의 과거 판 12개를 현재 템플릿과 병합했습니다.
+- 상대 경로는 남지 않았고, 다시 병합해도 결과가 같았습니다.
+- 가장 오래된 3개에서는 훅이 1~2개 중복되지만, 변경 전 코드에서도 똑같이 중복됩니다.
+
+## 최종 판정
+
+**승인합니다.** P3 4건은 머지를 막지 않으며 후속으로 처리해도 됩니다.
+
+**검증하지 못한 것**
+- `npm test`와 `docs:check`는 실행하지 않았습니다. artifact의 "1507 통과"는 작성자의 기록입니다.
+- `init`·`migrate` 전체 실행과 확인 질문을 거절하는 경로는 코드로만 봤습니다.
+- 실제 Claude Code 세션의 하위 폴더 이동과 worktree 전환은 확인하지 않았습니다.
+
+저장소는 수정하지 않았습니다.
+```
+
+<!-- harness:review kind=claude scope=diff tip=00034a57839f4ade976da59b7db3e42f4a554f1c at=2026-12-27T05:44:44.846Z -->
+
+**판별·조치 (2026-12-27)** — 리뷰 엔진은 Claude로 정했다(사용자 결정). 앞서 돌린 Codex는 설정 모델 `gpt-6.1-sol`을 계정이 지원하지 않아 실패했고, 모델을 바꾼 재실행은 도중에 멈췄다. 둘 다 기록되지 않았다.
+P3 4건은 모두 사실이나 회귀가 아니라서 코드는 고치지 않고 머지한다.
+
+- P3-1 재현함: `active.json`이 없으면 `docs/`에서 탐색 결과가 `docs/`다. 0.59.0도 현재 폴더를 쓰므로 종전과 같다.
+- P3-2 재현함: 하위 폴더에 `active.json`이 있으면 `boundary checkpoint`는 그 폴더를, `gate`는 루트를 고른다. 위 「P2-2 고침」은 `gate`에만 온전히 해당한다.
+- P3-3 재현함: `args`가 있는 상대 경로 훅은 그대로 두고 `hook paths: up to date`로만 알린다.
+- P3-4 확인함: `boundary-checkpoint.sh`는 템플릿 command로 실행하는 테스트가 없다.
+- 병합 확인: `main`(77611eb2)과 합친 상태에서 Node 24로 `npm test` 1515건 중 1514 통과·1 skip, `docs:check` 통과. 0.59.0으로 `init`한 프로젝트를 `migrate`하니 상대 경로 6개가 모두 바뀌고 중복은 없었다.
+
 ## Learnings
 
