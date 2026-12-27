@@ -11,7 +11,7 @@ diff scope 리뷰 프롬프트가 merge-base sha를 준다.
 - [x] e2e: 갈라진 브랜치에서 `review custom`(echo 엔진)으로 Scope 줄 확인
 - [x] `npm test`·doctor 통과
 - [x] 리뷰(`harness-team review`) 기록·판별
-- [ ] ship 완료
+- [x] ship 완료
 
 ## Ontology 변경 로그
 *개념이 새로 정의되거나 의미가 바뀌면 한 줄로 기록. spec.md의 Ontology 섹션을 갱신할 트리거가 된다.*
