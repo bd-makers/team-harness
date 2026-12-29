@@ -382,6 +382,7 @@ src/foo.ts: error TS2339: Property 'nope' does not exist on type 'typeof import(
 **구현 중 내린 결정 (묻지 않음)**
 - 경계 따옴표는 `"`·`'` 두 가지입니다. 백틱은 근거 출력이 없어 넣지 않았습니다.
 - 2번은 함수 이름 `strayOptionsWarning`을 그대로 두고 출력을 함수 안으로 옮겼습니다. 이름만 보면 출력까지 하는 것이 드러나지 않아 주석 한 줄로 적었습니다. 이름까지 바꾸면 리뷰가 요청하지 않은 변경이 늘어납니다.
+  *(2026-12-29 정정: 3차 리뷰의 요청으로 `warnStrayOptions`로 바꿨습니다 — 아래 2026-12-26 절)*
 - 4번: "끝의 정정 절" 관례는 D11이 아니라 D12에 있습니다(D11의 기존 정정은 모두 괄호 인라인입니다). 그 D12 방식을 D11에 적용했습니다.
 - CHANGELOG: 이 기능 자체가 아직 Unreleased라 Fixed 항목을 따로 만들지 않고, 기존 Added 항목의 경로 치환 설명에 경계 조건 한 구절을 넣었습니다.
 - 새 테스트는 체크아웃 **안**에 자기 자신을 가리키는 링크(`in.side+`)로 들어갑니다. 경계를 보게 되자 S8의 형제 링크(`…-link`)로는 "긴 것부터" 순서를 잡을 수 없게 돼,
@@ -462,5 +463,32 @@ Request changes. `git status` showed a clean working tree; I reviewed the diff a
 - `node bin/harness-team.mjs pr-check` → `✓ pr-check HEAD: Peter/gate-commit-baseline`, exit 0.
 - `node bin/harness-team.mjs done` → `done: Peter/gate-commit-baseline`,
   `보장 범위 — 확인: plan 체크박스 · artifact 작성 · 미커밋 변경 · task 이후 커밋 · 테스트 파일 변경 · 리뷰 실행 기록`, `정보: 리뷰 증거 있음`, exit 0(추적 파일 변경 없음).
+
+### 2026-12-26 — hsleedevelop (PR #210 GitHub 3차 리뷰 `b54038e` → `f2eb204`, COMMENTED) · 반영 2026-12-29
+
+- 출처: `gh api repos/bd-makers/team-harness/pulls/210/reviews`(id `6516803077`, 제출 2026-12-26T20:18:57Z). 인라인 댓글은 없습니다.
+  리뷰는 지난 Minor 1–6 반영을 확인했고, 이 PR에서 부탁한 것은 아래 하나입니다. 나중으로 미뤄도 된다고 한 항목은 없습니다.
+  사람이 GitHub에 남긴 리뷰라 CLI 기록(meta.reviews·마커)은 없습니다.
+
+**조치 (작성 세션, 2026-12-29, node v24.20.0)**
+1. **`strayOptionsWarning` 이름 — 반영했습니다.** 이 함수는 경고를 직접 stderr로 내므로 제안하신 `warnStrayOptions`로 바꿨습니다. `gate.mjs`의 정의 1곳·호출 2곳·주석 1곳이고,
+   다른 소스·테스트·명령 문서에는 이 이름이 없었습니다(`grep -rn strayOptionsWarning`). 동작은 그대로입니다. 커밋 `c3f0cc9`.
+   위 2026-12-15 절과 plan의 재리뷰 Minor 2에 남은 옛 이름은 그때의 기록이라 고치지 않았습니다.
+2. **최신 main 병합 — 커밋 `8c9996a`.** main은 0.60.0 릴리스(`c7ad563`)까지입니다. PR 답글이 커밋 해시를 인용하고 있어 rebase가 아니라 merge로 합쳤습니다.
+   충돌은 `CHANGELOG.md` 하나였습니다. `docs/decisions.md`·`docs/harness-cycle.md`·`src/cli-args.mjs`는 자동 병합됐고 서로 다른 줄입니다.
+
+**병합 중 내린 결정 (묻지 않음)**
+- 이 PR의 CHANGELOG 항목을 새 `## [Unreleased]` 절로 옮겼습니다. 양쪽을 그 자리에 두면 이미 발행된 0.60.0 절 안에 들어갑니다. 0.60.0 이하 절은 main과 글자까지 같습니다(`diff`로 확인).
+- CHANGELOG 머리말을 살렸습니다. main의 릴리스 커밋이 머리말 주석 **안**의 `## [Unreleased]` 문구에서 잘라, 안내 3줄·`-->`·Unreleased 제목이 사라지고 주석이 열린 채였습니다.
+  그대로 두면 새 항목이 주석 안에 들어가 GitHub에서 보이지 않습니다. 이 브랜치에 남아 있던 머리말을 그대로 썼습니다(merge-base와 같음).
+
+**검증 — 병합 상태 (2026-12-29, `8c9996a`의 트리)**
+- `npm test` → 단위·e2e `ℹ tests 1532` / `ℹ pass 1531` / `ℹ fail 0` / `ℹ skipped 1`, perf `ℹ tests 1` / `ℹ pass 1`, exit 0.
+- `npm run -s docs:check` → `harness overview 생성 상태가 최신입니다.`, exit 0.
+- `node bin/harness-team.mjs scenario check` → `scenario: pass (10 checked)`, exit 0.
+- `node bin/harness-team.mjs doctor` → `1 warning(s).`, exit 0(이전과 같은 Codex 훅 신뢰 환경 문제).
+- main에 새로 들어온 하위 폴더 훅 실행(`hook-command-root`)과의 조합: scratchpad 저장소에서 루트에 기준선을 기록하고 `sub/deep`에서 `gate commit`을 돌렸습니다.
+  원래 있던 진단만 있으면 `기준선 통과 1줄` exit 0, 새 진단을 더하면 `기준선(.harness/baselines/t.txt)에 없는 진단 1줄` exit 2입니다.
+- 이름 변경과 병합 뒤에 `harness-team review`는 다시 돌리지 않았습니다(0.60.0부터 리뷰는 실행 전에 사용자에게 묻습니다 — D13).
 
 ## Learnings

@@ -29,6 +29,9 @@
 - [x] 재리뷰 Minor 5 — 요청 밖 동작(경고를 통과 systemMessage에도 실음) 확인, 변경 없음
 - [x] 재리뷰 Minor 6 — 현재 tip에서 `harness-team review codex`(D2), 발견은 D6대로 재현·판별 — tip `1ff168e`, codex-cli 0.177.4 `--model gpt-6-luna`, P2 2건 모두 오탐(main 쪽 drift, 조치 없음)
 - [x] 재리뷰 반영 문서·검증 — artifact `## Reviews`(2026-12-15)·`CHANGELOG.md`, `npm test`·`scenario check`·`doctor`·`pr-check`·`done`을 명령·출력으로 남김
+- [x] PR #210 3차 리뷰(hsleedevelop, 2026-12-26) — `strayOptionsWarning` → `warnStrayOptions` 이름 변경(동작 그대로) — `src/commands/gate.mjs`
+- [x] 최신 main(0.60.0, `c7ad563`) 병합 — 충돌은 `CHANGELOG.md` 하나, 이 PR 항목을 새 Unreleased 절로
+- [x] 3차 리뷰 반영 검증·기록 — 병합 상태에서 `npm test`·`docs:check`·`scenario check`·`doctor`, artifact `## Reviews`(2026-12-26)
 
 ## Ontology 변경 로그
 *개념이 새로 정의되거나 의미가 바뀌면 한 줄로 기록. spec.md의 Ontology 섹션을 갱신할 트리거가 된다.*
