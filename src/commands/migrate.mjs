@@ -3,7 +3,7 @@ import { constants } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { unlink, rmdir, readdir, mkdir, lstat, stat, access } from 'node:fs/promises';
 import { readTextSafe, writeText, exists } from '../fsx.mjs';
-import { appendGitignore, mergeClaudeSettings, settingsHasBoundaryCheckpoint, mirrorCursorRules, AGENT_FILE_TEMPLATES, isLegacyCodexSessionCommand, withCodexHookFlag } from '../harness.mjs';
+import { appendGitignore, groupRunsHook, upgradeHookPaths, mergeClaudeSettings, settingsHasBoundaryCheckpoint, mirrorCursorRules, AGENT_FILE_TEMPLATES, isLegacyCodexSessionCommand, withCodexHookFlag } from '../harness.mjs';
 import { resolveStack } from '../detect-stack.mjs';
 import { resolveShape } from '../repo-shape.mjs';
 import { loadRenderState } from '../render-state.mjs';
@@ -755,6 +755,33 @@ export async function migrateSessionStartHook(ctx) {
   return true;
 }
 
+// --- Hook command paths (≤ 0.59 `./.claude/hooks/x.sh` → `"${CLAUDE_PROJECT_DIR}/…"`) ---
+
+export async function migrateHookPaths(ctx) {
+  const settingsPath = join(ctx.targetDir, '.claude/settings.json');
+  const raw = await readTextSafe(settingsPath);
+  const tplRaw = await readTextSafe(join(ctx.root, 'templates/.claude/settings.json'));
+  if (raw === null || tplRaw === null) return false;
+  let settings;
+  try { settings = JSON.parse(raw); } catch {
+    console.log('  hook paths: settings.json parse 실패 — 건너뜀');
+    return false;
+  }
+  const upgraded = upgradeHookPaths(settings, JSON.parse(tplRaw));
+  if (JSON.stringify(upgraded) === JSON.stringify(settings)) {
+    console.log('  hook paths: up to date');
+    return false;
+  }
+
+  console.log('\nFound relative hook paths in .claude/settings.json (하위 폴더에서 훅이 실행되지 않음):');
+  console.log('  ./.claude/hooks/*.sh → "${CLAUDE_PROJECT_DIR}/.claude/hooks/*.sh"');
+  const ok = ctx.flags.yes || await confirm('\nUpdate hook paths?', { defaultYes: true });
+  if (!ok) { console.log('Skipped hook path migration.'); return false; }
+  await writeText(settingsPath, JSON.stringify(upgraded, null, 2) + '\n');
+  console.log('  ✓ updated hook paths in .claude/settings.json');
+  return true;
+}
+
 // --- PreToolUse boundary checkpoint (pre-boundary settings.json → + hook) ---
 //
 // Keep this deliberately narrower than init: only the template's PreToolUse
@@ -783,7 +810,7 @@ export async function migrateBoundaryCheckpointHook(ctx) {
   try {
     const tplPreToolUse = tplSettingsRaw ? JSON.parse(tplSettingsRaw).hooks?.PreToolUse : null;
     tplBoundaryGroup = Array.isArray(tplPreToolUse)
-      ? tplPreToolUse.find(group => group?.hooks?.some(h => h?.type === 'command' && h.command === './.claude/hooks/boundary-checkpoint.sh'))
+      ? tplPreToolUse.find(group => groupRunsHook(group, 'boundary-checkpoint.sh'))
       : null;
   } catch { tplBoundaryGroup = null; }
   if (!tplBoundaryGroup) {
@@ -1096,6 +1123,7 @@ export async function runMigrate(ctx) {
   const gatesProposed = await migrateGates(ctx);
   const taskLabelsRenamed = await migrateTaskIndexLabels(ctx);
   const hookMigrated = await migrateSessionStartHook(ctx);
+  const hookPathsMigrated = await migrateHookPaths(ctx);
   const boundaryHookMigrated = await migrateBoundaryCheckpointHook(ctx);
   const codexFlagMigrated = await migrateCodexHookFlag(ctx);
   const codexAllowRemoved = await migrateCodexAllow(ctx);
@@ -1109,7 +1137,7 @@ export async function runMigrate(ctx) {
     return;
   }
 
-  if (!managedBackedUp && !agentsMigrated && !taskMigrated && !taskUpgraded && !claudeHooksRefreshed && !claudeTemplatesRefreshed && !gatesProposed && !taskLabelsRenamed && !hookMigrated && !boundaryHookMigrated && !metaBackfilled && !reviewsAdopted && !codexFlagMigrated && !codexAllowRemoved && !userHandoffUntrack) {
+  if (!managedBackedUp && !agentsMigrated && !taskMigrated && !taskUpgraded && !claudeHooksRefreshed && !claudeTemplatesRefreshed && !gatesProposed && !taskLabelsRenamed && !hookMigrated && !hookPathsMigrated && !boundaryHookMigrated && !metaBackfilled && !reviewsAdopted && !codexFlagMigrated && !codexAllowRemoved && !userHandoffUntrack) {
     console.log('\nNothing to migrate — project is already up to date.');
     return;
   }

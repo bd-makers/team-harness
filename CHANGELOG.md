@@ -14,10 +14,25 @@
   - **오늘보다 엄격해지지 않는다**: 선언이 없거나 기준선 파일이 없으면 판정과 출력이 이전과 같다. 기준선은 실패를 통과로만 바꾼다. 구버전 CLI는 형제 키를 무시하므로 혼합 버전 팀에서도 "설정 오류"가 나지 않는다. 형태가 틀린 `commandOptions`(빈 glob 목록·깨진 정규식·저장소 밖 경로·겹치는 기준선 파일)는 설정 오류로 막는다. 어떤 `commit` 명령과도 글자까지 같지 않은 키는 막지 않고 경고 한 줄을 낸 뒤 무시한다(`gate commit` 통과 systemMessage와 `gate baseline`에도 나온다).
   - **소비자 영향**: 이미 `gates.json`이 있는 저장소는 플러그인 갱신만으로는 동작이 바뀌지 않는다. `gates.json`이 없어 새로 제안받는 경우(`init`, `migrate`)에는 두 선언이 기본으로 실려, TS·JS·JSON·lockfile이 그대로인 커밋에서 tsc를 건너뛴다(완화뿐이며 제안 화면에 보인다. 기준선 파일은 아직 없으므로 판정은 이전과 같다). 기존 저장소는 `gate suggest`(덮어쓰기 경고에 기존 `commandOptions` 키를 보여 준다)나 손 편집으로 선언하고, `harness-team gate baseline`으로 기준선을 기록해 커밋한다. `gate baseline`은 선언된 명령을 실행해 정규화한 진단 줄을 정렬해 쓰고 `tsc.txt: 1593줄 (이전 0줄, +1593 −0)`처럼 증감을 출력한다. 명령이 없거나(127) 진단 줄 없이 실패하면 아무것도 쓰지 않는다. 게이트는 기준선을 읽기만 하고, 막힐 때 기준선 재기록을 안내하지 않는다. **기준선이 늘어나는지는 MR diff 리뷰로 확인한다.**
   - 알려진 한계: 기준선 모드에서도 TS를 바꾼 커밋은 저장소 전체 tsc를 그대로 돌린다 — 줄어드는 것은 출력이지 실행 시간이 아니다. 실패한 명령의 진단 줄이 모두 기준선 안이면, 같은 실행에서 진단 줄을 남기지 않은 다른 실패(도구 크래시 등)는 가려지고 통과한다 — 진단 줄이 없는 실패는 기준선으로 귀속할 수 없어서다. 출력이 서로 다른 여러 도구를 명령 하나로 묶었다면 `baseline`을 선언하지 말고 명령을 나눈다. `tsconfig.json`의 `"pretty": true`처럼 출력 형식이 `match`와 다르면 진단 줄을 찾지 못해 지금처럼 막힌다. workspace·turbo·nx 모양에는 자동 제안하지 않는다(손으로 쓴 키는 명령 문자열이 같으면 동작한다).
+
+## [0.60.0] - 2026-12-27
+
+### Added
+- **팀원별 리뷰어와 실행 전 확인** (task `reviewer-choice`, minor). `harness-team config set reviewer <codex|claude|custom|프로필>`로 개인 리뷰어를 두고, `harness-team review --propose`는 고른 리뷰어만 알려 준다. 리뷰를 부르는 명령 문서는 돌리기 전에 사용자에게 묻고 실패하면 claude로 돌릴지 다시 묻는다. `harness-loop`는 시작할 때 한 번만 묻는다.
 - **`harness-team sync --no-hooks`** (task `sync-no-hooks`, minor). cursor 미러와 `.harness/cursor-mirror.json`만 갱신하고 post-commit·pre-push 훅 파일은 건드리지 않는다. 훅 관리자(lefthook 등)가 pr-check를 자기 설정으로 돌리는 저장소는 플래그 없는 sync가 관리자 훅 맨 위에 블록을 넣어 검사가 두 번 돌고 정책이 엇갈려 sync를 피했고, 그 결과 `.mdc`를 손으로 써 manifest가 어긋났다(다운스트림 실측). 플래그 없는 동작은 그대로다.
+- **코드 리뷰 기록이 없으면 ship 전에 리뷰를 먼저 권한다** (task `ship-review-nudge`). `pr-check`는 `권장: 코드 리뷰 기록 없음` 안내를 내고 `/harness-ship`은 리뷰를 먼저 돌릴지 묻는다. 막지 않는다.
 
 ### Changed
+- **BREAKING: 공식 기본 리뷰어가 claude/opus다** (task `reviewer-choice`). 엔진을 생략한 `review`는 task 프로필 → 개인 설정 → `reviewers.json` `default` → claude/opus 순이며, codex가 설치돼 있어도 자동으로 고르지 않는다. 종전처럼 codex를 쓰려면 `harness-team config set reviewer codex`(팀 전체는 `reviewers.json` `default`). `--json` 결과의 `probed` 키는 없어진다.
+- **`harness-team review`가 리뷰 실행 기록을 남기고, 실패 원인을 stdout에서도 보인다** (task `review-run-accounting`). claude 엔진은 `--output-format json`으로 돌고, artifact에는 종전과 같은 리뷰 본문(`result`)이 들어간다. `meta.reviews` 새 항목에 `durationMs`(모든 엔진)와 claude의 `sessionId`·`costUsd`(CLI 추정치)가 더해진다 — 리뷰어 effort·시간 제한을 측정하기 위한 기록이며 가드 판정은 그대로다. claude JSON의 `is_error: true`는 exit 0이어도 실패로 보고 기록하지 않는다. 실패 오류 패킷은 stdout 꼬리도 싣는다(claude는 인증 실패 같은 원인을 stdout에 찍는다). 2026-12-12 harness-audit F1·F5.
+- **claude 엔진 리뷰 프롬프트 앞에 세션 사실 한 줄을 붙인다** (task `review-session-facts`). plan 모드라 승인이 필요한 명령은 못 쓰니 검증하지 못한 것을 판정에 적고, artifact 기록은 CLI가 한다는 내용이다. 기록된 claude 리뷰 22회 중 2회가 리뷰를 직접 남기려 했다(2026-12-12 harness-audit F2). codex·custom 엔진과 `--prompt-file` 프롬프트는 그대로다.
 - **ship 6번: PR 본문 뷰 SVG는 커밋 SHA로 고정한 raw URL로 건다.** 종전 안내(PR head 브랜치 blob URL)는 머지 뒤 브랜치가 지워지면 깨지고 blob 주소는 HTML 페이지다. forge별 형식과 비공개 저장소 단서를 함께 적었다.
+- **CLAUDE.md·AGENTS.md 템플릿이 플랜 모드·서브에이전트를 덜 밀고, 전역 지침과 어긋나던 두 규칙을 맞춘다** (task `prompt-audit-fixes`). `/doctor prompt-audit`(대상 Opus 5.5)의 발견을 반영했다. §1은 "3단계 이상이면 반드시 플랜 모드"를 접근이 여러 갈래이고 되돌리기 비싼 작업으로 좁히고, 검증 단계 플랜 모드 줄을 뺐다. §2는 "서브에이전트 적극 활용"을 이득이 비용을 넘을 때만 쓰는 규칙으로 바꿨다(컨텍스트 격리 조사 위임·병렬 쓰기 금지는 유지). §6은 고쳐 달라는 리포트만 바로 고치고 증상 질문에는 진단을 보고한다. §3은 교정 1회에 규칙을 만들던 줄을 3회 반복 승격 기준으로 합쳤고, §5-A는 "영향 파일 5개 이상" 대신 실질 변경 크기로 본다(템플릿 미러·CHANGELOG·생성 문서는 세지 않음). 핵심 원칙의 "임시 수정은 없다"는 "제약과 제거 조건을 적을 때만"으로 바뀐다. 소비자 프로젝트는 `harness-team init --yes`로 관리 절을 받는다(`migrate`는 관리 절을 렌더하지 않는다).
+- **리뷰 마커는 줄 맨 앞(열 0)에 단독으로 있고 코드 fence 밖인 것만 센다** (task `ship-review-nudge`). CLI가 쓰는 마커는 그대로 세고, 리뷰 출력에 인용되거나 들여쓰기·목록·인용 안에 손으로 적은 마커는 `done` 가드와 `pr-check`가 증거로 세지 않는다.
+
+### Fixed
+- **`harness-team review`의 diff scope가 리뷰어에게 merge-base sha를 준다** (task `review-diff-merge-base`, patch). 깨끗한 트리의 리뷰 프롬프트가 `diff against <base ref>`만 담아, 리뷰어가 tip 비교(`git diff <base>`)로 읽으면 분기 뒤 base에 들어온 변경을 브랜치의 "제거"로 오탐했다(실측: PR #210 codex P2 2건). 이제 merge-base를 잡으면 `diff against <base> — the commits since <mergeBase>, the merge base with <base> (git diff <mergeBase> HEAD)`를 준다. 못 잡으면 종전 문구다. worktree scope는 이미 같은 방식이었다(`f62f833`).
+- **세션이 하위 폴더로 이동해도 Claude Code 훅이 실행된다** (task `hook-command-root`). 템플릿이 훅을 `./.claude/hooks/x.sh`로 배선해, `cd`로 프로젝트 루트를 벗어나면 exit 127(non-blocking)로 실패하고 위험 명령 차단·커밋 게이트가 빠졌다(다운스트림 실측). ① 템플릿의 셸 훅 6개를 `"${CLAUDE_PROJECT_DIR}/.claude/hooks/x.sh"`로 배선한다. ② 훅이 부르는 `gate commit`·`gate format`(`.harness/gates.json`)과 `boundary checkpoint`·`session-context`(`.harness/active.json`)는 `--target`이 없으면 현재 폴더에서 위로 가장 가까운 그 파일을 찾는다. git 작업 트리를 벗어나지 않으므로 중첩 worktree가 바깥 checkout을 검사하지 않는다. ③ `init`·`migrate`가 옛 상대 경로를 새 경로로 바꾼다 — 템플릿이 배선하는 스크립트의 정확한 옛 형태만 바꾸고 timeout·matcher·사용자 훅은 보존하고, `args`가 있는 훅은 건드리지 않는다. 출하한 두 경로 형태끼리는 중복 배선되지 않고(다르게 고쳐 쓴 훅은 종전처럼 템플릿 묶음이 추가된다), `doctor`도 두 형태를 모두 인식한다.
 
 ## [0.59.0] - 2026-11-27
 

@@ -29,12 +29,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./.claude/hooks/protect-files.sh",
+            "command": "\"${CLAUDE_PROJECT_DIR}/.claude/hooks/protect-files.sh\"",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "./.claude/hooks/boundary-checkpoint.sh",
+            "command": "\"${CLAUDE_PROJECT_DIR}/.claude/hooks/boundary-checkpoint.sh\"",
             "timeout": 10
           }
         ]
@@ -44,12 +44,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./.claude/hooks/block-dangerous-git.sh",
+            "command": "\"${CLAUDE_PROJECT_DIR}/.claude/hooks/block-dangerous-git.sh\"",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "./.claude/hooks/pre-commit-check.sh",
+            "command": "\"${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit-check.sh\"",
             "timeout": 120
           }
         ]
@@ -59,7 +59,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./.claude/hooks/block-dangerous-bash.sh",
+            "command": "\"${CLAUDE_PROJECT_DIR}/.claude/hooks/block-dangerous-bash.sh\"",
             "timeout": 10
           }
         ]
@@ -81,7 +81,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./.claude/hooks/auto-format.sh",
+            "command": "\"${CLAUDE_PROJECT_DIR}/.claude/hooks/auto-format.sh\"",
             "timeout": 30
           }
         ]

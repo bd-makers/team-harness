@@ -202,7 +202,7 @@
     <h1>Harness Aijient Team</h1>
     <p>멀티 에이전트 설정·상태 하네스 Claude Code 플러그인 — 단일 소스(AGENTS.md 오픈 표준)로 Claude, Codex, Cursor를 통합 관리</p>
     <div class="hero-tags">
-      <span class="tag tag-purple">v0.59.0</span>
+      <span class="tag tag-purple">v0.60.0</span>
       <span class="tag tag-blue">Claude Code Plugin</span>
       <span class="tag tag-green">ESM · Node ≥24</span>
       <span class="tag tag-orange">AGENTS.md SSOT</span>
@@ -210,6 +210,10 @@
   </div>
 
   <div style="max-width:900px;margin:1.2rem auto;padding:0.9rem 1.2rem;border-left:4px solid #f5a623;background:rgba(245,166,35,0.08);border-radius:6px;font-size:0.92rem;line-height:1.55;">
+    <strong>🆕 0.60.0 — 리뷰는 묻고 돌리고, 기본 리뷰어는 claude/opus다:</strong>
+    <br>
+    <code>0.60.0</code> <strong>BREAKING</strong> — 엔진을 생략한 <code>review</code>는 task 프로필 → 개인 설정(<code>config set reviewer</code>) → <code>reviewers.json</code> <code>default</code> → claude/opus 순이며 codex를 자동으로 고르지 않는다. 리뷰 명령은 돌리기 전에 사용자에게 묻고, <code>review --propose</code>는 고른 리뷰어만 알려 준다. 그 밖에 리뷰 기록이 없으면 ship 전에 권고, 리뷰 실행 기록(시간·세션·비용), 하위 폴더에서도 실행되는 훅, <code>sync --no-hooks</code>가 들어갔다.
+    <br><br>
     <strong>🆕 0.59.0 — 검토 슬라이드에 다이어그램이 실리고, 뷰 SVG 검사가 더 엄격해진다:</strong>
     <br>
     <code>0.59.0</code> <code>harness-team brief</code>가 활성 task의 뷰 SVG(<code>sequence</code> → <code>module</code>)를 자립성 검사로 거른 뒤 <code>## 설계</code> 슬라이드 뒤에 data URI <code>&lt;img&gt;</code> 그림 슬라이드로 싣는다 — 보이는 글자를 붙이지 않아 새 사실 0·script 0 계약이 그대로이고, 없거나 위반인 뷰는 빼고 <code>--json</code> <code>diagrams</code>로 알린다. 인자 하나 <code>renderBrief(spec)</code>는 0.58.4와 같은 바이트다. 자립성 검사(<code>svgSelfContainmentViolations</code>)는 <strong>태그 짝 어긋남</strong>과 <strong>스크립트 우회 세 갈래</strong>(DTD 내부 subset 선언·<code>_</code> 요소 이벤트 속성·SMIL <code>attributeName</code>의 <code>on…</code>/<code>href</code>)를 새로 거부해 <code>diagram record --view</code>·<code>brief</code>·<code>pr-check</code>가 함께 엄격해진다. 긴 공백에서 지수로 되짚던 정규식과 문자 참조 뒤 핸들러를 놓치던 규칙도 고쳤다. 소비자는 플러그인을 갱신하고, 진행 중인 task의 뷰 SVG가 거부되면 다시 만든다.
@@ -667,7 +671,7 @@
     style CURSOR_A fill:#22263a,stroke:#2e3350
       </div>
     </div>
-    <p class="diagram-label">에이전트별 역할 — AGENTS.md 코어 공유 · drive(Claude) / review(Codex) (D2 · D7)</p>
+    <p class="diagram-label">에이전트별 역할 — AGENTS.md 코어 공유 · drive(Claude) / review(기본 claude/opus · Codex 선택) (D2 · D13)</p>
 
     <div class="table-wrap" style="margin-top:1.5rem">
       <table>
@@ -682,10 +686,16 @@
             <td>모든 주요 작업의 진입점</td>
           </tr>
           <tr>
+            <td><strong>Claude Opus</strong> <span class="tag tag-orange" style="font-size:0.68rem;padding:1px 7px;">review</span></td>
+            <td><code>AGENTS.md</code> (별도 프로세스)</td>
+            <td>기본 리뷰어 (read-only)</td>
+            <td>중요 변경 후 코드 리뷰 — 돌리기 전에 확인</td>
+          </tr>
+          <tr>
             <td><strong>Codex</strong> <span class="tag tag-orange" style="font-size:0.68rem;padding:1px 7px;">review</span></td>
             <td><code>AGENTS.md</code> (네이티브)</td>
-            <td>독립 리뷰어 (read-only)</td>
-            <td>중요 변경 후 코드 리뷰</td>
+            <td>선택 리뷰어 (read-only)</td>
+            <td>개인 설정·프로필로 고른 경우</td>
           </tr>
           <tr>
             <td><strong>Cursor</strong></td>
@@ -1423,7 +1433,7 @@
             <td><strong>roles</strong></td>
             <td><span class="tag tag-green" style="font-size:0.72rem;padding:2px 8px;">AGENTS.md</span></td>
             <td><code>harness:section="roles"</code></td>
-            <td>역할 매트릭스 (D2: Claude drive / Codex review · D7: OpenCode·Gemini 제외), 리뷰 프로토콜</td>
+            <td>역할 매트릭스 (D2: Claude drive / 기본 리뷰어 claude/opus · D7: OpenCode·Gemini 제외 · D13), 리뷰 프로토콜</td>
           </tr>
           <tr>
             <td><strong>protocol</strong></td>
@@ -2072,6 +2082,11 @@
           </tr>
           <tr>
             <td><code>src/harness.mjs</code></td>
+            <td><span class="tag tag-blue" style="font-size:0.7rem;padding:1px 7px;">Module</span></td>
+            <td>CLI가 공유하는 핵심 모듈</td>
+          </tr>
+          <tr>
+            <td><code>src/hook-target.mjs</code></td>
             <td><span class="tag tag-blue" style="font-size:0.7rem;padding:1px 7px;">Module</span></td>
             <td>CLI가 공유하는 핵심 모듈</td>
           </tr>
@@ -2726,6 +2741,11 @@
             <td>자동 회귀 검증</td>
           </tr>
           <tr>
+            <td><code>tests/hook-target.test.mjs</code></td>
+            <td><span class="tag tag-blue" style="font-size:0.7rem;padding:1px 7px;">Test</span></td>
+            <td>자동 회귀 검증</td>
+          </tr>
+          <tr>
             <td><code>tests/hooks-jq-fallback.test.mjs</code></td>
             <td><span class="tag tag-blue" style="font-size:0.7rem;padding:1px 7px;">Test</span></td>
             <td>자동 회귀 검증</td>
@@ -3037,7 +3057,7 @@
 
 </main>
 
-<footer>harness-aijient-team-plugin v0.59.0 (AGENTS.md SSOT) &nbsp;·&nbsp; 소스에서 생성됨</footer>
+<footer>harness-aijient-team-plugin v0.60.0 (AGENTS.md SSOT) &nbsp;·&nbsp; 소스에서 생성됨</footer>
 <script>
   mermaid.initialize({
     startOnLoad: true,

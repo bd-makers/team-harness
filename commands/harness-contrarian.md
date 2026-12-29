@@ -54,7 +54,8 @@ End with a verdict that lists every fail. <focus arguments, if any>
 검증자의 발견은 주장이다 — driver(현재 세션)가 각 반론을 사용자에게 제시해 위 절차
 3~4번을 대화형과 동일하게 수행한 뒤 단일 스레드로 반영한다. 검증자는 spec/plan을 고치지
 않는다(자동 수정 루프 금지). **A1(BLOCKER) fail이 해소되기 전에는 구현에 진입하지
-않는다.** 실행은 `harness-team review <engine> --framing contrarian [focus ...]`로 한다 — scope는
+않는다.** 엔진은 harness-review 명령 문서의 **실행 전 확인**대로 정한다 — 사용자에게 묻고 돌린다.
+실행은 `harness-team review <engine> --framing contrarian [focus ...]`로 한다 — scope는
 task-docs가 기본값이라 명시하지 않아도 되고, 다른 scope를 주면 CLI가 거부한다.
 CLI가 meta.reviews와 artifact `## Reviews`에 아래 형태의 마커를 남기고, 에이전트는 그 블록 아래에
 판별 결과를 산문으로 쓴다(마커를 손으로 쓰지 않는다):

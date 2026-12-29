@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import {
   runReview, buildPrompt, buildReviewKind, posixSingleQuote, fenceFor, truncateOutput,
   renderReviewBlock, resolveEngine, REVIEW_PROMPT_TEMPLATE, REVIEW_OUTPUT_MAX_BYTES,
+  CLAUDE_REVIEW_SESSION_FACTS, withReviewSessionFacts,
 } from '../src/commands/review.mjs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -165,10 +166,22 @@ test('공용 리뷰 프롬프트 상수 ↔ commands/harness-review.md text 블�
   assert.ok(p.includes('Scope: diff against origin/main.'));
   assert.ok(p.endsWith('say so explicitly. auth only'));
   assert.ok(!p.includes('<'));
+  // diff 도 merge-base 를 sha 로 준다 — ref 만 주면 리뷰어가 `git diff <base>`(tip 비교)로 분기 뒤 base 쪽 변경을 '제거'로 읽는다(PR #210 codex P2 오탐).
+  const fork = 'a'.repeat(40);
+  const d = buildPrompt({ scope: 'diff', base: 'origin/main', mergeBase: fork, focus: [] });
+  assert.ok(d.includes(`Scope: diff against origin/main — the commits since ${fork}, the merge base with origin/main (git diff ${fork} HEAD).`), d);
+  assert.ok(!d.includes('<'));
   const w = buildPrompt({ scope: 'worktree', focus: [] });
   assert.ok(w.includes('Scope: working tree changes.') && w.endsWith('say so explicitly.'));
   const custom = buildPrompt({ scope: 'task-docs', focus: ['f'], promptText: 'MY PROMPT\n' });
   assert.equal(custom, 'MY PROMPT\nf');
+});
+
+test('claude 엔진의 템플릿 프롬프트에만 세션 사실 줄이 앞에 붙는다', () => {
+  assert.equal(withReviewSessionFacts({ engine: 'claude', prompt: 'P' }), `${CLAUDE_REVIEW_SESSION_FACTS}\nP`);
+  assert.equal(withReviewSessionFacts({ engine: 'codex', prompt: 'P' }), 'P');
+  assert.equal(withReviewSessionFacts({ engine: 'custom', prompt: 'P' }), 'P');
+  assert.equal(withReviewSessionFacts({ engine: 'claude', prompt: 'P', promptText: 'P' }), 'P');
 });
 
 test('task-docs 는 --prompt-file 필수, 활성 task 없으면 실행 전 거부', async () => {
@@ -196,16 +209,14 @@ test('task-docs 는 --prompt-file 필수, 활성 task 없으면 실행 전 거�
   } finally { restore(); await rm(dir, { recursive: true, force: true }); }
 });
 
-test('엔진 결정: 명시 엔진은 PATH 확인, 없으면 probe 체인 codex → claude, custom 은 설정 확인', async () => {
+test('엔진 결정: 명시 엔진은 PATH 확인, 지정 없으면 error, custom 은 설정 확인', async () => {
   const { dir } = await makeFixture();
   try {
     const only = (...names) => async (n) => (names.includes(n) ? `/bin/${n}` : null);
     assert.deepEqual(await resolveEngine('codex', { targetDir: dir, which: only('codex') }), { engine: 'codex' });
     assert.ok((await resolveEngine('codex', { targetDir: dir, which: only() })).error, 'PATH 에 없으면 error');
     assert.ok((await resolveEngine('gemini', { targetDir: dir, which: only('gemini') })).error, '열거 밖 엔진');
-    assert.deepEqual(await resolveEngine(undefined, { targetDir: dir, which: only('claude') }), { engine: 'claude', probed: true });
-    assert.deepEqual(await resolveEngine(undefined, { targetDir: dir, which: only('codex', 'claude') }), { engine: 'codex', probed: true });
-    assert.ok((await resolveEngine(undefined, { targetDir: dir, which: only() })).error, '체인 전부 없음');
+    assert.ok((await resolveEngine(undefined, { targetDir: dir, which: only('codex', 'claude') })).error, '엔진 미지정은 고르지 않는다');
     const custom = await resolveEngine('custom', { targetDir: dir, which: only('/nonexistent') });
     assert.ok(custom.error === undefined || custom.error, 'custom 은 설정의 첫 토큰을 probe 한다');
     await writeFile(join(dir, '.harness/reviewers.json'), '{}');
@@ -432,6 +443,33 @@ test("resolveScope: only the active task's harness-written paths are excluded", 
     await writeFile(taskHandoff, '# h\n\n## entry\n');
     assert.equal(await scope(), 'diff');
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+// diff 도 merge-base 를 sha 로 넘긴다 — resolveScope 의 mergeBase 가 프롬프트까지 가는지 본다. 분기 뒤 main 이 앞서 있어야
+// tip 과 분기점이 갈린다(PR #210 codex P2 오탐: tip 비교로 분기 뒤 main 쪽 수정을 '제거'로 읽었다).
+test('resolveScope: diff scope passes the merge base, not the moved base tip, to the reviewer', async () => {
+  const { dir } = await makeGitFixture();
+  const prompts = [];
+  const runEngine = async ({ prompt }) => { prompts.push(prompt); return { exitCode: 0, stdout: 'ok', stderr: '' }; };
+  const { restore } = captureLogs();
+  try {
+    const fork = (await git(dir, 'rev-parse', 'HEAD')).stdout.trim();
+    await git(dir, 'checkout', '-qb', 'feature');
+    await writeFile(join(dir, 'b.txt'), 'b\n');
+    await git(dir, 'add', 'b.txt'); await git(dir, 'commit', '-qm', 'feat');
+    await git(dir, 'checkout', '-q', 'main');
+    await writeFile(join(dir, 'c.txt'), 'c\n');
+    await git(dir, 'add', 'c.txt'); await git(dir, 'commit', '-qm', 'main moves on');
+    const mainTip = (await git(dir, 'rev-parse', 'HEAD')).stdout.trim();
+    await git(dir, 'checkout', '-q', 'feature');
+    const r = await resolveScope({ targetDir: dir });
+    assert.equal(r.scope, 'diff');
+    assert.equal(r.mergeBase, fork, 'merge-base 는 분기점');
+    const rr = await withExit(() => runReview({ targetDir: dir, flags: {}, taskArgs: ['custom'] }, { runEngine }));
+    assert.equal(rr.result.recorded, true);
+    assert.ok(prompts[0].includes(`Scope: diff against main — the commits since ${fork}, the merge base with main (git diff ${fork} HEAD).`), prompts[0]);
+    assert.ok(!prompts[0].includes(mainTip), '움직인 main tip 은 범위 기준이 아니다');
+  } finally { restore(); await rm(dir, { recursive: true, force: true }); }
 });
 
 // worktree 는 base 를 계산하지 않아 리뷰어가 HEAD 대비 미커밋만 봤다 — 구현을 커밋한 뒤 문서를 손보다 돌린 리뷰가

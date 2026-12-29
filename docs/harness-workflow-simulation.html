@@ -284,7 +284,7 @@
     <h1>Task Workflow Simulation</h1>
     <p>새로운 harness task 시스템의 전체 흐름 — init부터 완료, 세션 재개, task 전환까지의 시나리오별 시뮬레이션</p>
     <div class="hero-tags">
-      <span class="tag tag-purple">v0.59.0</span>
+      <span class="tag tag-purple">v0.60.0</span>
       <span class="tag tag-blue">post-commit 자동화</span>
       <span class="tag tag-green">증거 기반 종결 가드 7종</span>
       <span class="tag tag-orange">원장은 생성물</span>
@@ -293,7 +293,9 @@
   </div>
 
   <div style="max-width:900px;margin:1.2rem auto;padding:0.9rem 1.2rem;border-left:4px solid #a78bfa;background:rgba(167,139,250,0.08);border-radius:6px;font-size:0.92rem;line-height:1.55;">
-    <strong>🆕 0.40.1–0.59.0 — brief 뷰 SVG 그림 슬라이드 · 뷰 SVG 자립성 검사 강화 · 가이드 tests 기본값·훅 목록 정정 · doctor 전역 CLI 실행 실패 진단 · 현행 문서 종결 흐름 일치 · 옛 문구 회귀 테스트 · 머지가 곧 종결·reopen · 구현 전 사람 검토 게이트·검토 슬라이드 · task를 시작 전으로 되돌리는 clean · 훅이 추적 파일을 쓰지 않음 · user handoff는 워크트리 로컬 · member·stack 판정 정정 · 적용 버전 표시 · PR 필수 문서 검사 · R1·R2·기본 루프·위키 · 폴더 없는 done task · PR 없는 위키 컴파일 · 리뷰 scope 판정 정정 · worktree 리뷰 범위 확장 · scope 오류 안내 정정 · pre-push가 무관 히스토리 브랜치를 건너뜀 · 소급 위키 컴파일 후보 목록 · eval 기반 명령 문서 정정 · stack 인프로세스 DB 안내 · done tests 기본 optional · 리뷰어 allow 제거:</strong>
+    <strong>🆕 0.40.1–0.60.0 — 리뷰 실행 전 확인·공식 기본 리뷰어 claude/opus · brief 뷰 SVG 그림 슬라이드 · 뷰 SVG 자립성 검사 강화 · 가이드 tests 기본값·훅 목록 정정 · doctor 전역 CLI 실행 실패 진단 · 현행 문서 종결 흐름 일치 · 옛 문구 회귀 테스트 · 머지가 곧 종결·reopen · 구현 전 사람 검토 게이트·검토 슬라이드 · task를 시작 전으로 되돌리는 clean · 훅이 추적 파일을 쓰지 않음 · user handoff는 워크트리 로컬 · member·stack 판정 정정 · 적용 버전 표시 · PR 필수 문서 검사 · R1·R2·기본 루프·위키 · 폴더 없는 done task · PR 없는 위키 컴파일 · 리뷰 scope 판정 정정 · worktree 리뷰 범위 확장 · scope 오류 안내 정정 · pre-push가 무관 히스토리 브랜치를 건너뜀 · 소급 위키 컴파일 후보 목록 · eval 기반 명령 문서 정정 · stack 인프로세스 DB 안내 · done tests 기본 optional · 리뷰어 allow 제거:</strong>
+    <br>
+    <code>0.60.0</code> <strong><code>/harness-review</code>는 돌리기 전에 리뷰어를 묻는다</strong> — 아무것도 고르지 않으면 claude/opus다. <code>/harness-ship</code>은 리뷰 기록이 없으면 리뷰를 먼저 권한다.
     <br>
     <code>0.59.0</code> <strong>S1 검토 게이트의 brief가 뷰 SVG를 그림 슬라이드로 싣는다</strong> — 게이트 설명에 한 줄을 더했다. 뷰 SVG 자립성 검사는 태그 짝·스크립트 우회까지 거부하도록 엄격해졌다.
     <br>
@@ -1112,16 +1114,16 @@ login-bug
           <tr><td>/harness-unittest</td><td>Khorikov 원칙 단위테스트 (스택 감지 → GWT → 커버리지 → 검증)</td><td><span class="badge badge-core">기본</span> 소스 변경 시 — done 가드 5번이 강제 · spec <code>"tests": "skip"</code> 선언 시 생략</td></tr>
           <tr><td>/harness-comptest</td><td>React/RN 컴포넌트·화면 Testing Trophy 통합층 테스트</td><td><span class="badge badge-cond">조건부</span> 해당 스택·UI 플로우가 대상일 때</td></tr>
           <tr><td>/harness-inttest</td><td>프로세스 경계(API·DB·캐시·아웃바운드 HTTP) 통합 테스트</td><td><span class="badge badge-cond">조건부</span> 경계 코드가 대상일 때</td></tr>
-          <tr><td>/harness-review</td><td>엔진 중립 read-only 외부 리뷰 (codex·claude·custom, 엔진 생략 시 probe 폴백 codex→claude)</td><td><span class="badge badge-core">기본</span> 중요 변경 후 · 사소한 변경 생략 가능 · 마커가 done 가드 6번 증거</td></tr>
+          <tr><td>/harness-review</td><td>엔진 중립 read-only 외부 리뷰 (codex·claude·custom, 엔진 생략 시 task 프로필 → 개인 설정 → default → claude/opus, 돌리기 전에 확인)</td><td><span class="badge badge-core">기본</span> 중요 변경 후 · 사소한 변경 생략 가능 · 마커가 done 가드 6번 증거</td></tr>
           <tr><td>/harness-adversarial-review</td><td>설계 결정·가정에 반박을 시도하는 적대적 리뷰 (절차는 review와 동일, 프롬프트만 교체)</td><td><span class="badge badge-cond">선택</span> 설계 자체를 공격하고 싶을 때 · 마커는 verify 증거 겸용</td></tr>
           <tr><td>/harness-contrarian</td><td>spec/plan의 모든 가정에 의문 제기</td><td><span class="badge badge-persona">페르소나</span> 막힐 때 2순위 · 엔진 인수 시 D6 외부 검증자 (0.20.0)</td></tr>
           <tr><td>/harness-simplifier</td><td>plan에서 제거 가능한 단계·추상화 탐색</td><td><span class="badge badge-persona">페르소나</span> 막힐 때 3순위 · 엔진 인수 시 D6 외부 검증자 채점 (0.20.0)</td></tr>
           <tr><td>/harness-retro</td><td>artifact.md에 학습·교정 append (자기개선 루프)</td><td><span class="badge badge-core">기본</span> 교정 받은 후 · done 전</td></tr>
           <tr><td>/harness-promote</td><td>artifact의 <code>## Learnings</code> 항목을 사용자 승인 후 <code>.claude/rules/&lt;slug&gt;.md</code>로 승격 — 유래 마커 부착·cursor 미러 재생성 (0.27.0)</td><td><span class="badge badge-maint">상황별</span> 같은 학습·교정이 3회 이상 반복될 때 · retro 다음</td></tr>
-          <tr><td>/harness-ship</td><td>PR/MR 직전 spec·plan·artifact 정합 + shipcheck 정합 검증(0.20.0) — PR은 만들지 않는다</td><td><span class="badge badge-core">기본</span> PR/MR 직전 · 다이어그램 갱신은 옵트인(<code>--no-diagram</code>)</td></tr>
+          <tr><td>/harness-ship</td><td>PR/MR 직전 spec·plan·artifact 정합 + shipcheck 정합 검증(0.20.0), 코드 리뷰 기록이 없으면 리뷰를 먼저 권고(0.60.0) — PR은 만들지 않는다</td><td><span class="badge badge-core">기본</span> PR/MR 직전 · 다이어그램 갱신은 옵트인(<code>--no-diagram</code>)</td></tr>
           <tr><td>/harness-wiki</td><td>머지된 task의 결정·바뀐 모듈·학습을 최상위 <code>wiki/</code>의 기능·모듈 항목으로 컴파일 — 출처는 <code>harness-team wiki sources</code>(읽기 전용)가, 분류는 프로젝트 <code>wiki/90_system/</code> 규칙이 정한다 (0.47.0)</td><td><span class="badge badge-cond">선택</span> 머지 후 종결에서 <code>done</code> 다음·<code>summary --write</code> 전 · 같은 종결 커밋에 담음</td></tr>
           <tr class="skills-group"><td colspan="3">설치 · 온보딩</td></tr>
-          <tr><td>/harness-init</td><td>하네스 scaffold 또는 기존 설치 갱신 (Claude 메인 + Codex 리뷰어 + Cursor 미러; 마커 병합이라 재실행 안전)</td><td><span class="badge badge-cond">1회</span> 새 프로젝트 · 재실행은 갱신</td></tr>
+          <tr><td>/harness-init</td><td>하네스 scaffold 또는 기존 설치 갱신 (Claude 메인 + 기본 리뷰어 claude/opus·Codex 선택 + Cursor 미러; 마커 병합이라 재실행 안전)</td><td><span class="badge badge-cond">1회</span> 새 프로젝트 · 재실행은 갱신</td></tr>
           <tr class="skills-group"><td colspan="3">유지보수 · 상황별</td></tr>
           <tr><td>/harness-doctor</td><td>무결성 점검 — 파일·훅·CLI PATH·외부 도구</td><td><span class="badge badge-maint">상황별</span> 설치 직후·뭔가 이상할 때</td></tr>
           <tr><td>/harness-observe</td><td>관측 로그(<code>.harness/observability</code>) 스코어카드·트립와이어 판정 — read-only, 발화 시 exit 1 (0.26.0)</td><td><span class="badge badge-maint">상황별</span> 관측 로그가 쌓인 소비자 프로젝트에서</td></tr>
@@ -1201,7 +1203,7 @@ login-bug
 </main>
 
 <footer>
-  harness-aijient-team-plugin v0.59.0 — Task Workflow Simulation &nbsp;·&nbsp; 2026-11-27
+  harness-aijient-team-plugin v0.60.0 — Task Workflow Simulation &nbsp;·&nbsp; 2026-12-27
 </footer>
 
 

@@ -91,7 +91,7 @@ area 는 `<name>-meta.json` 의 `area` 키에만 기록되고 task 는 여전히
 ## task 리뷰 프로필 (`--reviewer`)
 
 엔진을 생략한 `harness-team review`(loop QA 6·7 포함)가 이 task에서 쓸 리뷰어를 정한다 — `.harness/reviewers.json`의
-`profiles` 이름 하나(스키마는 harness-review 명령 문서 custom 절). 우선순위는 엔진 인자 > 이 task 프로필 > `default` > probe 체인이다.
+`profiles` 이름 하나(스키마는 harness-review 명령 문서 custom 절). 우선순위는 엔진 인자 > 이 task 프로필 > 개인 설정 > `default` > claude/opus다.
 
 - **생성 때만 쓴다.** `task <새 이름> --reviewer <profile>`은 spec `## Done evidence` 바로 아래에 새 블록
   `{ "version": 1, "reviewer": "<profile>" }`을 쓴다. 템플릿의 주석 예시는 벗기지 않는다(벗기면 의도하지 않은 `required`가 켜진다).

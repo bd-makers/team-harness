@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm, chmod } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { runReview, resolveReviewer, resolveEngine, engineArgv, renderReviewBlock } from '../src/commands/review.mjs';
+import { runReview, resolveReviewer, resolveEngine, engineArgv, renderReviewBlock, unwrapClaudeJson } from '../src/commands/review.mjs';
 import { modelIssue, reviewersConfigIssue } from '../src/reviewers-config.mjs';
 import { readTaskMeta } from '../src/commands/summary.mjs';
 import { taskArtifactTemplate, taskSpecTemplate, parseDoneEvidenceDeclaration, runTask, runDone } from '../src/commands/task.mjs';
@@ -70,9 +70,9 @@ async function review(dir, { flags = {}, taskArgs = [], which = only('codex', 'c
 
 test('engineArgv: 모델 없으면 argv 는 이 기능 이전과 같고, 모델은 프롬프트 앞 한 칸으로 들어간다', () => {
   assert.deepEqual(engineArgv('codex', { prompt: 'P' }), ['exec', '--sandbox', 'read-only', 'P']);
-  assert.deepEqual(engineArgv('claude', { prompt: 'P', model: null }), ['-p', '--permission-mode', 'plan', 'P']);
+  assert.deepEqual(engineArgv('claude', { prompt: 'P', model: null }), ['-p', '--permission-mode', 'plan', '--output-format', 'json', 'P']);
   assert.deepEqual(engineArgv('codex', { prompt: 'P', model: 'gpt-5.5' }), ['exec', '--sandbox', 'read-only', '-m', 'gpt-5.5', 'P']);
-  assert.deepEqual(engineArgv('claude', { prompt: 'P', model: 'opus' }), ['-p', '--permission-mode', 'plan', '--model', 'opus', 'P']);
+  assert.deepEqual(engineArgv('claude', { prompt: 'P', model: 'opus' }), ['-p', '--permission-mode', 'plan', '--output-format', 'json', '--model', 'opus', 'P']);
   assert.throws(() => engineArgv('custom', { prompt: 'P', model: 'x' }), /custom/);
 });
 
@@ -116,7 +116,7 @@ test('reviewersConfigIssue: profiles·default 스키마 — 최상위 다른 키
 
 // ─── 우선순위 ───────────────────────────────────────────────────────────────
 
-test('resolveReviewer: ① 위치 인자 > ② task 프로필 > ③ default > ④ probe 체인', async () => {
+test('resolveReviewer: ① 위치 인자 > ② task 프로필 > ③ 개인 설정 > ④ default > ⑤ claude/opus', async () => {
   const { dir } = await makeFixture();
   try {
     const spec = specWith({ version: 1, reviewer: 'deep' });
@@ -126,8 +126,9 @@ test('resolveReviewer: ① 위치 인자 > ② task 프로필 > ③ default > �
       { engine: 'codex', model: null }, '① 모델 없이도 프로필 무시');
     assert.deepEqual(await resolveReviewer({ spec, targetDir: dir, which: only('codex', 'claude') }),
       { engine: 'codex', model: 'gpt-5.5', profile: 'deep', source: 'task' }, '② task 프로필이 default 를 이긴다');
-    assert.deepEqual(await resolveReviewer({ spec: specWith({ version: 1, tests: 'required' }), targetDir: dir, which: only('codex', 'claude') }),
-      { engine: 'claude', model: 'claude-haiku-5-5', profile: 'fast', source: 'default' }, '③ task 프로필 없으면 default');
+    const none = specWith({ version: 1, tests: 'required' });
+    assert.deepEqual(await resolveReviewer({ spec: none, targetDir: dir, which: only('codex', 'claude') }),
+      { engine: 'claude', model: 'claude-haiku-5-5', profile: 'fast', source: 'default' }, '④ task·개인 설정이 없으면 default — codex 가 있어도');
     assert.deepEqual(await resolveReviewer({ spec: specWith({ version: 1, reviewer: 'plain' }), targetDir: dir, which: only('codex', 'claude') }),
       { engine: 'claude', model: null, profile: 'plain', source: 'task' }, 'model 없는 프로필은 null');
   } finally { await rm(dir, { recursive: true, force: true }); }
@@ -135,13 +136,13 @@ test('resolveReviewer: ① 위치 인자 > ② task 프로필 > ③ default > �
   const bare = await makeFixture({ reviewers: { custom: { command: 'x {prompt}' } } });
   try {
     assert.deepEqual(await resolveReviewer({ spec: null, targetDir: bare.dir, which: only('codex', 'claude') }),
-      { engine: 'codex', probed: true, model: null }, '④ 프로필·default 없으면 probe 체인(D2 불변)');
+      { engine: 'claude', model: 'opus', source: 'official' }, '⑤ default 가 없으면 codex 가 있어도 claude/opus');
   } finally { await rm(bare.dir, { recursive: true, force: true }); }
 
   const none = await makeFixture({ reviewers: null });
   try {
     assert.deepEqual(await resolveReviewer({ spec: null, targetDir: none.dir, which: only('claude') }),
-      { engine: 'claude', probed: true, model: null }, '④ reviewers.json 이 없으면 종전과 같다');
+      { engine: 'claude', model: 'opus', source: 'official' }, '⑤ reviewers.json 이 없으면 claude/opus');
   } finally { await rm(none.dir, { recursive: true, force: true }); }
 });
 
@@ -177,11 +178,52 @@ test('resolveReviewer: 깨진 reviewers.json·Done evidence 는 엔진 생략 �
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
+test('resolveReviewer: ③ 개인 설정 reviewer — 프로필 이름 또는 엔진, task 프로필 아래·probe 위', async () => {
+  const { dir } = await makeFixture();
+  const set = (reviewer) => writeFile(join(dir, '.harness/config.json'), JSON.stringify({ user: 'tester', reviewer }));
+  const both = only('codex', 'claude');
+  try {
+    await set('plain');
+    assert.deepEqual(await resolveReviewer({ spec: null, targetDir: dir, which: both }),
+      { engine: 'claude', model: null, profile: 'plain', source: 'personal' });
+    assert.equal((await resolveReviewer({ spec: specWith({ version: 1, reviewer: 'deep' }), targetDir: dir, which: both })).source, 'task');
+    await set('claude');
+    assert.deepEqual(await resolveReviewer({ spec: null, targetDir: dir, which: both }),
+      { engine: 'claude', model: 'opus', source: 'personal' });
+    const out = await review(dir);
+    assert.ok(out.logs.some(l => l.includes('개인 설정이 claude · opus 선택')), out.logs.join('\n'));
+    await set('codex');
+    assert.match((await resolveReviewer({ spec: null, targetDir: dir, which: only('claude') })).error, /개인 설정 reviewer "codex"/, '조용히 내려가지 않는다');
+    await set('nope');
+    assert.equal((await resolveReviewer({ spec: null, targetDir: dir, which: both })).personalError, true);
+    await writeFile(join(dir, '.harness/config.json'), '{ broken');
+    assert.match((await resolveReviewer({ spec: null, targetDir: dir, which: both })).error, /config\.json/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('review --propose: 제안만 하고 엔진을 실행하거나 기록하지 않는다 (활성 task 없이도)', async () => {
+  const { dir, taskDir } = await makeFixture({ reviewers: null });
+  try {
+    const before = await readFile(join(taskDir, 'demo-artifact.md'), 'utf8');
+    const r = await review(dir, { flags: { propose: true } });
+    assert.equal(r.exitCode, undefined, r.logs.join('\n'));
+    assert.equal(r.calls.length, 0);
+    assert.ok(r.logs.some(l => l.includes('`harness-team review claude --model opus`')), r.logs.join('\n'));
+    assert.equal(await readFile(join(taskDir, 'demo-artifact.md'), 'utf8'), before);
+    assert.deepEqual((await readTaskMeta(dir, 'tester', 'demo')).reviews, []);
+
+    await rm(join(dir, '.harness/active.json'));
+    const bare = await review(dir, { flags: { propose: true } });
+    assert.equal(bare.exitCode, undefined, bare.logs.join('\n'));
+    assert.ok(bare.logs.some(l => l.includes('`harness-team review claude --model opus`')), bare.logs.join('\n'));
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
 test('resolveEngine 반환 모양은 그대로다 (기존 호출부 호환)', async () => {
   const { dir } = await makeFixture();
   try {
     assert.deepEqual(await resolveEngine('codex', { targetDir: dir, which: only('codex') }), { engine: 'codex' });
-    assert.deepEqual(await resolveEngine(undefined, { targetDir: dir, which: only('claude') }), { engine: 'claude', probed: true });
+    assert.ok((await resolveEngine(undefined, { targetDir: dir, which: only('claude') })).error, '엔진 미지정은 고르지 않는다');
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
@@ -264,7 +306,7 @@ test('review (엔진 생략): custom 프로필은 custom.command 로 돈다', as
   const { dir } = await makeFixture({ reviewers: { custom: { command: `${fake} {prompt}` }, profiles: { mine: { engine: 'custom' } }, default: 'mine' } });
   const { logs, restore } = captureLogs();
   try {
-    const { exitCode } = await withExit(() => runReview({ targetDir: dir, flags: {}, taskArgs: [] }));
+    const { exitCode } = await withExit(() => runReview({ targetDir: dir, flags: {}, taskArgs: [] }, { which: only(fake) }));
     assert.equal(exitCode, undefined, logs.join('\n'));
     const [entry] = (await readTaskMeta(dir, 'tester', 'demo')).reviews;
     assert.deepEqual([entry.engine, entry.kind, entry.model], ['custom', 'custom', null]);
@@ -394,7 +436,81 @@ test('review (엔진 생략): spec 을 읽지 못하면(ENOENT 아님) default �
   } finally { await rm(dir, { recursive: true, force: true }); }
   const missing = await makeFixture();
   try {
-    const r = await review(missing.dir);
-    assert.equal(r.calls[0].engine, 'claude', 'spec 이 없으면(ENOENT) task 프로필 없음 → default(fast)');
+    const r = await review(missing.dir, { which: only('claude') });
+    assert.equal(r.calls[0].model, 'claude-haiku-5-5', 'spec 이 없으면(ENOENT) task 프로필 없음 → default(fast)');
   } finally { await rm(missing.dir, { recursive: true, force: true }); }
+});
+
+// ─── 실행 기록 (task review-run-accounting) ─────────────────────────────────
+// claude 는 `--output-format json` 으로 돈다 — 본문은 `result`, 문서가 보장한 `session_id`·`total_cost_usd` 만 기록한다.
+
+async function reviewWith(dir, taskArgs, outcome) {
+  const { logs, restore } = captureLogs();
+  try {
+    const { result, exitCode } = await withExit(() => runReview({ targetDir: dir, flags: {}, taskArgs }, { which: only('codex', 'claude'), runEngine: async () => outcome }));
+    return { result, exitCode, logs };
+  } finally { restore(); }
+}
+
+test('unwrapClaudeJson: result 를 본문으로, session_id·total_cost_usd 만 기록 — JSON 이 아니면 stdout 그대로', () => {
+  const json = JSON.stringify({ type: 'result', result: 'P2 x\nverdict: ok', session_id: 's-1', total_cost_usd: 0.42, other: 1 });
+  assert.deepEqual(unwrapClaudeJson(json), { text: 'P2 x\nverdict: ok', accounting: { sessionId: 's-1', costUsd: 0.42 }, isError: false });
+  assert.deepEqual(unwrapClaudeJson('plain review'), { text: 'plain review', accounting: {}, isError: false });
+  assert.deepEqual(unwrapClaudeJson('{"result": 3}'), { text: '{"result": 3}', accounting: {}, isError: false }, 'result 가 문자열이 아니면 봉투로 보지 않는다');
+  assert.deepEqual(unwrapClaudeJson('{"result": "r", "session_id": 7}'), { text: 'r', accounting: {}, isError: false }, '타입이 다른 필드는 기록하지 않는다');
+  assert.equal(unwrapClaudeJson('{"is_error": true, "result": "API Error: 529"}').isError, true);
+  assert.equal(unwrapClaudeJson('{"is_error": true, "subtype": "error_max_turns"}').isError, true, 'result 가 없어도 is_error 는 실패다');
+});
+
+test('review claude exit 0 + is_error: 오류 경로로 가고 오류 문장을 리뷰로 기록하지 않는다 (리뷰 P2)', async () => {
+  const { dir } = await makeFixture();
+  try {
+    const stdout = JSON.stringify({ is_error: true, result: 'API Error: 529 overloaded', session_id: 's' });
+    const r = await reviewWith(dir, ['claude'], { exitCode: 0, stdout, stderr: '' });
+    assert.equal(r.exitCode, 1);
+    assert.ok(r.logs.some(l => l.includes('is_error: true')), r.logs.join('\n'));
+    assert.ok(r.logs.some(l => l.includes('stdout: API Error: 529 overloaded')), r.logs.join('\n'));
+    assert.deepEqual((await readTaskMeta(dir, 'tester', 'demo')).reviews, []);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('review claude: artifact 에는 JSON 봉투가 아니라 본문, meta 에 durationMs·sessionId·costUsd', async () => {
+  const { dir, taskDir } = await makeFixture();
+  try {
+    const stdout = JSON.stringify({ result: 'P3 nit\nverdict: ok', session_id: 's-9', total_cost_usd: 0.05 });
+    const r = await reviewWith(dir, ['claude'], { exitCode: 0, stdout, stderr: '' });
+    assert.equal(r.exitCode, undefined, r.logs.join('\n'));
+    const [entry] = (await readTaskMeta(dir, 'tester', 'demo')).reviews;
+    assert.equal(entry.sessionId, 's-9');
+    assert.equal(entry.costUsd, 0.05);
+    assert.ok(Number.isInteger(entry.durationMs) && entry.durationMs >= 0);
+    assert.equal(entry.outputBytes, Buffer.byteLength('P3 nit\nverdict: ok'), '바이트 수는 본문 기준');
+    const artifact = await readFile(join(taskDir, 'demo-artifact.md'), 'utf8');
+    assert.match(artifact, /^P3 nit\nverdict: ok$/m);
+    assert.ok(!artifact.includes('"session_id"'), '봉투는 artifact 에 들어가지 않는다');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('review codex: stdout 은 그대로 본문이고 durationMs 만 더해진다 — JSON 모양이어도 풀지 않는다', async () => {
+  const { dir } = await makeFixture();
+  try {
+    const stdout = JSON.stringify({ result: 'x', session_id: 's', total_cost_usd: 1 });
+    const r = await reviewWith(dir, ['codex'], { exitCode: 0, stdout, stderr: '' });
+    assert.equal(r.exitCode, undefined, r.logs.join('\n'));
+    const [entry] = (await readTaskMeta(dir, 'tester', 'demo')).reviews;
+    assert.ok(Number.isInteger(entry.durationMs));
+    assert.ok(!Object.hasOwn(entry, 'sessionId') && !Object.hasOwn(entry, 'costUsd'));
+    assert.equal(entry.outputBytes, Buffer.byteLength(stdout));
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('review claude exit≠0: 오류 패킷이 stdout 의 실패 원인을 보이고 아무것도 기록하지 않는다', async () => {
+  const { dir } = await makeFixture();
+  try {
+    const stdout = JSON.stringify({ result: 'Failed to authenticate: OAuth session expired' });
+    const r = await reviewWith(dir, ['claude'], { exitCode: 1, stdout, stderr: '' });
+    assert.equal(r.exitCode, 1);
+    assert.ok(r.logs.some(l => l.includes('stdout: Failed to authenticate: OAuth session expired')), r.logs.join('\n'));
+    assert.deepEqual((await readTaskMeta(dir, 'tester', 'demo')).reviews, []);
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });

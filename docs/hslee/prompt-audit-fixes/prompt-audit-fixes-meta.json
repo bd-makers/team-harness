@@ -1,0 +1,12 @@
+{
+  "user": "hslee",
+  "task": "prompt-audit-fixes",
+  "created": "2026-12-12",
+  "firstActivatedAt": "2026-12-12T05:01:56.161Z",
+  "baseSha": "fb9212e5a48e3c44ca144a49e6dcffd66dae9384",
+  "status": "open",
+  "closedAt": null,
+  "forcedAt": null,
+  "forcedIssues": null,
+  "reviews": []
+}

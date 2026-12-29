@@ -71,5 +71,17 @@
       "PR head 브랜치의 파일 URL(blob)"
     ],
     "replacement": "그 파일을 담은 커밋 SHA로 고정한 raw URL(GitHub raw.githubusercontent.com/<owner>/<repo>/<sha>/<path>, GitLab /-/raw/<sha>/<path>)"
+  },
+  {
+    "id": "codex-first-probe",
+    "removed": "D13에서 설치된 codex를 자동 선택하는 probe 폴백 체인을 없애고 공식 기본 리뷰어를 claude/opus로 뒀다",
+    "phrases": [
+      "codex → claude",
+      "codex→claude",
+      "probe 폴백",
+      "probe 체인",
+      "probe fallback"
+    ],
+    "replacement": "task 프로필 → 개인 설정 → reviewers.json default → claude/opus, 돌리기 전에 사용자에게 확인"
   }
 ]

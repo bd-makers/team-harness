@@ -194,7 +194,7 @@ flowchart TD
     GC -->|통과| CM["git commit"]
     CM --> HK["post-commit 훅<br/>로컬 user handoff 갱신"]
     HK -->|다음 atomic step| IMPL
-    HK -->|중요 변경 완료| REV["R3 — harness-team review<br/>probe: codex → claude"]
+    HK -->|중요 변경 완료| REV["R3 — harness-team review<br/>기본: claude/opus"]
     REV --> ART["CLI가 meta.reviews[]·마커 기록<br/>발견 재현·판별 후 단일 스레드 반영"]
     ART -->|반영할 발견 있음| IMPL
     ART --> SHIP["ship — spec·plan·artifact 최종 갱신<br/>8단계 pr-check (D11 유일한 강제) → 준비 완료 보고"]
@@ -243,7 +243,7 @@ flowchart LR
         H1 ~~~ H2["SessionStart · PreToolUse 훅<br/>post-commit · pre-push(pr-check)"]
     end
     subgraph R["🔍 리뷰 엔진 — read-only (D2 · D6)"]
-        R1["codex → claude 폴백<br/>custom (명시 호출)"]
+        R1["기본 claude/opus<br/>custom (명시 호출)"]
     end
     U1 --> C1
     C2 <-.->|"명령·훅 왕복<br/>(handoff 자동 갱신)"| H1
@@ -275,7 +275,7 @@ sequenceDiagram
     participant CC as Claude Code (drive)
     participant HT as harness-team CLI
     participant HK as hooks
-    participant RV as 리뷰 엔진 (codex→claude · custom)
+    participant RV as 리뷰 엔진 (기본 claude/opus · codex 선택 · custom)
 
     HK->>CC: SessionStart — session-context (현재 단계 · task-gate nudge · 종결됨 nudge)
     U->>CC: 작업 요청
