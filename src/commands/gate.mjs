@@ -53,7 +53,7 @@ async function gateCommit(ctx) {
   if (!all) {
     return block(`설정 오류: ${GATES_REL} 의 commit 은 비어 있지 않은 문자열 배열이거나 {"<디렉터리>": 그런 배열} 객체여야 합니다 — ${CONFIG_HINT}`);
   }
-  const warning = strayOptionsWarning(all, options);
+  const warning = warnStrayOptions(all, options);
   let list = commit;
   if (isCommandMap(commit)) {
     list = selectByChange(commit, files);
@@ -136,7 +136,7 @@ async function gateBaseline(ctx) {
   } catch (e) { return fail(e.message); }
   const all = allCommitCommands(gates.commit);
   if (!all) return fail(`${GATES_REL} 의 commit 형태가 틀렸습니다.`);
-  strayOptionsWarning(all, options);
+  warnStrayOptions(all, options);
   const targets = all.filter(cmd => options[cmd]?.baseline);
   if (!targets.length) return fail(`commit 명령 가운데 commandOptions 에 baseline 이 선언된 것이 없습니다.`);
   const results = [];
@@ -173,7 +173,7 @@ async function gateBaseline(ctx) {
 // Which globs and patterns fit which tool is preset data (D11); here they are only shapes.
 // Throws on a wrong shape — a present but broken option is a config error, not "no option".
 // Keys that match no commit command are ignored: that command is then judged as it always was
-// (strayOptionsWarning says so in one line — a warning, never a block).
+// (warnStrayOptions says so in one line — a warning, never a block).
 function readCommandOptions(gates) {
   const raw = gates.commandOptions;
   if (raw === undefined) return Object.create(null);
@@ -303,7 +303,7 @@ function allCommitCommands(commit) {
 
 // An option whose key is not, character for character, one of those commands silently drops out.
 // Printed here (stderr) and returned, so a passing `gate commit` can also carry it in its systemMessage.
-function strayOptionsWarning(commands, options) {
+function warnStrayOptions(commands, options) {
   const stray = Object.keys(options).filter(k => !commands.includes(k));
   if (!stray.length) return '';
   const warning = `⚠️ ${GATES_REL} 의 commandOptions 키 ${stray.length}개가 어떤 commit 명령과도 글자까지 같지 않아 무시됩니다: ${stray.map(k => JSON.stringify(k)).join(', ')}`;
