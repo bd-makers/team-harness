@@ -36,7 +36,7 @@ Anthropic "Effective harnesses for long-running agents"(세션 간 진행 산출
 | **S2 Plan** | `plan.md` + **plan 다이어그램**(이해용) | 개발자 확인(구현 전 사람 검토) | ✓ plan · ✓ 검토 게이트(신규 task plan의 `[사람]` 단계 기본, 프롬프트 수준 — task `human-review-gate`) · △ 다이어그램 옵트인 |
 | **S3 구현** | 코드 | — (자유) | ✓ 자유 · ✓ 기본 루프(`/harness-loop`, 선택형) |
 | **S4 구현 검증** | spec 시나리오(Given/When/Then) ↔ 증거 | **R2 시나리오 대조**(기계 2 + 루브릭 2, §4-1b) | ✓ R2 시나리오 대조(옵트인 — `scenario check` + `review --framing scenario`, task `r2-scenario-evidence`) |
-| **S5 커밋** | — | **검증 프리셋 실행**(lint·tsc·test) | ✓ `gate commit` — 팀 파일 `.harness/gates.json`(프리셋 제안, workspace는 turbo·nx 위임 또는 디렉터리별) |
+| **S5 커밋** | — | **검증 프리셋 실행**(lint·tsc·test) | ✓ `gate commit` — 팀 파일 `.harness/gates.json`(프리셋 제안, workspace는 turbo·nx 위임 또는 디렉터리별. 명령별 `commandOptions`로 변경 glob 건너뛰기·`gate baseline`이 기록한 기준선 비교) |
 | **S6 코드 리뷰** | 리뷰 기록(`## Reviews`·meta.reviews) | **R3 로컬 리뷰** (PR 전 권장; spec에 `review: required` 선언 시 `done` 강제) | △ spec이 required 선언할 때만 강제 |
 | **S7 PR** | spec·plan·artifact 커밋, **PR 다이어그램**(권장 — 실제 구조 + plan 대비 변화) | **`pr-check`**(3문서 차단, 다이어그램·코드 리뷰 기록은 안내) | ✓ pr-check · pre-push 훅 · ship 연동 |
 | **S8 지식화** | 최상위 **`wiki/`** 항목(기능·모듈 단위), task 폴더 삭제 | — | △ 위키 컴파일(`/harness-wiki` + `wiki sources`, 추가만 — C1, PR 없는 저장소는 커밋 출처) · 원장·nudge가 폴더 없는 done task를 기억(C2a) · ✗ task 폴더 삭제(C2b) |

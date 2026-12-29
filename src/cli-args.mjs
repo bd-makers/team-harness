@@ -69,7 +69,7 @@ export const COMMANDS = [
   { name: 'config', args: 'get [<key>] | set <key> <value>', summary: 'Read or set one dotted key in .harness/config.json (read-modify-write; refuses malformed JSON)', flags: [] },
   // Runs only what .harness/config.json declares (the hooks are thin wrappers around it), and
   // proposes those lists from templates/presets — language knowledge stays in preset data (D11).
-  { name: 'gate', args: 'commit | format <file> | suggest', summary: 'Run the commit gate / format commands declared in .harness/config.json, or propose them from a preset', flags: [] },
+  { name: 'gate', args: 'commit | baseline | format <file> | suggest', summary: 'Run the commit gate / format commands declared in .harness/gates.json, record the baselines its commandOptions declare, or propose them from a preset', flags: [] },
   // Owns the diagram opt-in's *record* step (artifact line + plan checkbox) that three command docs
   // used to describe in three different wordings. Probe/degrade (session-only judgment) stay in prose.
   // `--view` picks one per-view diagram (standalone SVG + plan step); without it the legacy single HTML diagram is recorded as before.

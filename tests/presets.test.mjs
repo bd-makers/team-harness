@@ -342,3 +342,37 @@ test('프리셋 가드: .env* 파일 내용을 읽는 조건(fileContains·nonEm
   const envFiles = presets.flatMap(p => p.env?.declare?.serviceFiles ?? []).filter(c => /^\.env/.test(c.file ?? ''));
   assert.ok(envFiles.length > 0, '환경 변수 계약 파일은 존재로만 선언된다');
 });
+
+// --- commandOptions 제안 — gate-commit-baseline ---
+test('commandOptions S7: node 프리셋 tsc 제안은 changed·baseline을 싣고 fingerprint는 그대로다', async () => {
+  const tsc = (await loadPresets()).find(p => p.id === 'node').commit.find(i => /tsc/.test(i.run));
+  const files = { 'package.json': { name: 'x', scripts: { test: 'jest' } }, 'tsconfig.json': '{}', 'yarn.lock': '' };
+  const p = await proposalFor(files);
+  assert.deepEqual(p.commit, ['yarn tsc --noEmit', 'yarn run test']);
+  assert.deepEqual(p.commandOptions, { 'yarn tsc --noEmit': { changed: tsc.changed, baseline: tsc.baseline } },
+    '키는 채운 명령 문자열과 글자까지 같고 값은 프리셋 데이터 그대로다');
+  assert.equal(tsc.baseline.file, '.harness/baselines/tsc.txt');
+  assert.ok(tsc.changed.includes('yarn.lock') && tsc.changed.includes('*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json}'));
+  // 옵션은 지문 신호가 아니다 — 옵션 도입 전과 같은 값이라 기존 소비자에게 doctor drift가 생기지 않는다.
+  assert.deepEqual(p.fingerprint, { preset: 'node', pm: 'yarn', signals: ['{"file":"tsconfig.json"}', '{"script":"test"}'] });
+  assert.equal(fingerprintDrift(p.fingerprint, (await proposalFor(files, { unattended: true })).fingerprint), null);
+  assert.match(describeProposal(p), /commandOptions \[yarn tsc --noEmit\]: 바뀐 파일이 .*yarn\.lock.* 에 맞을 때만 실행 · 기준선 \.harness\/baselines\/tsc\.txt 이 있으면/);
+
+  // tsc를 제안하지 않으면 키 자체가 없고, gates.json에도 쓰지 않는다.
+  const noTsc = await proposalFor({ 'package.json': { name: 'x', scripts: { test: 'jest' } } });
+  assert.equal(noTsc.commandOptions, undefined);
+  assert.doesNotMatch(describeProposal(noTsc), /commandOptions/);
+
+  // workspace 모양에는 싣지 않는다(spec Out).
+  const ws = await wsProposal(WS_FILES);
+  assert.equal(ws.commandOptions, undefined);
+
+  // applyProposal은 commandOptions를 fingerprint 다음 형제 키로 쓴다.
+  const dir = await project({});
+  try {
+    await applyProposal(dir, p);
+    const gates = await readGates(dir);
+    assert.deepEqual(Object.keys(gates), ['commit', 'format', 'fingerprint', 'commandOptions']);
+    assert.deepEqual(gates.commandOptions, p.commandOptions);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
