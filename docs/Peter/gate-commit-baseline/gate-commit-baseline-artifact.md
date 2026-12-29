@@ -491,4 +491,9 @@ Request changes. `git status` showed a clean working tree; I reviewed the diff a
   원래 있던 진단만 있으면 `기준선 통과 1줄` exit 0, 새 진단을 더하면 `기준선(.harness/baselines/t.txt)에 없는 진단 1줄` exit 2입니다.
 - 이름 변경과 병합 뒤에 `harness-team review`는 다시 돌리지 않았습니다(0.60.0부터 리뷰는 실행 전에 사용자에게 묻습니다 — D13).
 
+**종결 가드 (2026-12-29, tip `00cb5c1`)**
+- `node bin/harness-team.mjs pr-check` → `✓ pr-check HEAD: Peter/gate-commit-baseline`, exit 0.
+- `node bin/harness-team.mjs done` → `done: Peter/gate-commit-baseline`,
+  `보장 범위 — 확인: plan 체크박스 · artifact 작성 · 미커밋 변경 · task 이후 커밋 · 테스트 파일 변경 · 리뷰 실행 기록`, `정보: 리뷰 증거 있음`, exit 0(추적 파일 변경 없음).
+
 ## Learnings
